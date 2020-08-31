@@ -93,6 +93,10 @@
 #include "ogl_sdl.h"
 #endif
 
+#ifdef HAVE_DISCORDRPC
+#include "../discord.h"
+#endif
+
 rendermode_t rendermode = render_soft;
 rendermode_t chosenrendermode = render_none; // set by command line arguments
 
@@ -1407,6 +1411,11 @@ void I_FinishUpdate(void)
 		|| (simulated_lag != 0 && consoleplayer == serverplayer && Playing())
 	))
 		SCR_DisplayLocalPing();
+
+#ifdef HAVE_DISCORDRPC
+	if (discordRequestList != NULL)
+		ST_AskToJoinEnvelope();
+#endif
 
 	if (rendermode == render_soft && screens[0])
 	{
