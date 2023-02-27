@@ -52,7 +52,10 @@
 #include "../md5.h"
 #include "../m_perfstats.h"
 #include "../u_list.h"
+
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
 #include "../m_avrecorder.h"
+#endif
 
 #include <time.h>
 
@@ -746,7 +749,11 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_movie_size);
 	CV_RegisterVar(&cv_movie_duration);
 	CV_RegisterVar(&cv_movie_rolling);
+
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
 	M_AVRecorder_AddCommands();
+#endif
+
 	// PNG variables
 	CV_RegisterVar(&cv_zlib_level);
 	CV_RegisterVar(&cv_zlib_memory);

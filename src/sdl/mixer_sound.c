@@ -41,7 +41,9 @@
 #include "../z_zone.h"
 #include "../byteptr.h"
 
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
 #include "../m_avrecorder.h"
+#endif
 
 #ifdef _MSC_VER
 #pragma warning(disable : 4214 4244)
@@ -1628,11 +1630,4 @@ boolean I_FadeInPlaySong(UINT32 ms, boolean looping)
 		return false;
 }
 
-void I_UpdateAudioRecorder(void)
-{
-	// must be locked since av_recorder is used by audio_callback
-	// SdlAudioLockHandle _;
-
-	// av_recorder = g_av_recorder;
-}
 #endif
