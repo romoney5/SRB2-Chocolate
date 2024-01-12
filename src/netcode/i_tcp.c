@@ -1301,6 +1301,7 @@ boolean I_InitTcpNetwork(void)
 	// initilize the OS's TCP/IP stack
 	if (!I_InitTcpDriver())
 		return false;
+	I_AddExitFunc(I_ShutdownTcpDriver);
 
 	if (M_CheckParm("-port") || M_CheckParm("-serverport"))
 	// Combined -udpport and -clientport into -port
