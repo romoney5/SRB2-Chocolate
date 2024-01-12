@@ -83,7 +83,7 @@ static boolean NET_CanGet(void)
 	return myset?(SDLNet_CheckSockets(myset,0)  == 1):false;
 }
 
-static void NET_Get(void)
+static boolean NET_Get(void)
 {
 	INT32 mystatus;
 	INT32 newnode;
@@ -100,7 +100,7 @@ static void NET_Get(void)
 		{
 			doomcom->remotenode = mypacket.channel+1; // good packet from a game player
 			doomcom->datalength = mypacket.len;
-			return;
+			return false;
 		}
 		newnode = SDLNet_UDP_Bind(mysocket,-1,&mypacket.address);
 		if (newnode != -1)
@@ -123,7 +123,7 @@ static void NET_Get(void)
 			}
 			if (i == numbans)
 				NET_bannednode[newnode] = false;
-			return;
+			return true;
 		}
 		else
 			I_OutputMsg("SDL_Net: %s",SDLNet_GetError());
@@ -135,6 +135,7 @@ static void NET_Get(void)
 
 	DEBFILE("New node detected: No more free slots\n");
 	doomcom->remotenode = -1; // no packet
+	return false;
 }
 
 #if 0
@@ -425,15 +426,15 @@ boolean I_InitNetwork(void)
 	I_Ban = NET_Ban;
 	I_ClearBans = NET_ClearBans;
 	I_GetNodeAddress = NET_GetNodeAddress;
-	I_GetBenAddress = NET_GetBenAddress;
+	I_GetBanAddress = NET_GetBanAddress;
 	I_SetBanAddress = NET_SetBanAddress;
 	bannednode = NET_bannednode;
 
 	return ret;
 #else
-	if ( M_CheckParm ("-net") )
+	if ( M_CheckParm ("-sdlnet") )
 	{
-		I_Error("-net not supported, use -server and -connect\n"
+		I_Error("-sdlnet not supported, use -server and -connect\n"
 			"see docs for more\n");
 	}
 	return false;
