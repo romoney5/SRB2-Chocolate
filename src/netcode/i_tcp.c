@@ -1198,7 +1198,7 @@ static SINT8 SOCK_NetMakeNodewPort(const char *address, const char *port)
 	return newnode;
 }
 
-static boolean SOCK_OpenSocket(void)
+static boolean SOCK_NetOpenSocket(void)
 {
 	memset(clientaddress, 0, sizeof (clientaddress));
 
@@ -1387,7 +1387,7 @@ boolean I_InitTcpNetwork(void)
 		}
 	}
 
-	I_NetOpenSocket = SOCK_OpenSocket;
+	I_NetOpenSocket = SOCK_NetOpenSocket;
 	I_Ban = SOCK_Ban;
 	I_ClearBans = SOCK_ClearBans;
 	I_GetNodeAddress = SOCK_GetNodeAddress;
