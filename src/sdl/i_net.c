@@ -48,10 +48,10 @@ static UDPsocket mysocket = NULL;
 static SDLNet_SocketSet myset = NULL;
 
 static size_t numbans = 0;
-static boolean NET_bannednode[MAXNETNODES+1]; /// \note do we really need the +1?
+static boolean SDLNet_bannednode[MAXNETNODES+1]; /// \note do we really need the +1?
 static boolean init_SDLNet_driver = false;
 
-static const char *NET_AddrToStr(IPaddress* sk)
+static const char *SDLNet_AddrToStr(IPaddress* sk)
 {
 	static char s[22]; // 255.255.255.255:65535
 	strcpy(s, SDLNet_ResolveIP(sk));
@@ -59,31 +59,31 @@ static const char *NET_AddrToStr(IPaddress* sk)
 	return s;
 }
 
-static const char *NET_GetNodeAddress(INT32 node)
+static const char *SDLNet_GetNodeAddress(INT32 node)
 {
 	if (!nodeconnected[node])
 		return NULL;
-	return NET_AddrToStr(&clientaddress[node]);
+	return SDLNet_AddrToStr(&clientaddress[node]);
 }
 
-static const char *NET_GetBanAddress(size_t ban)
+static const char *SDLNet_GetBanAddress(size_t ban)
 {
 	if (ban > numbans)
 		return NULL;
-	return NET_AddrToStr(&banned[ban]);
+	return SDLNet_AddrToStr(&banned[ban]);
 }
 
-static boolean NET_cmpaddr(IPaddress* a, IPaddress* b)
+static boolean SDLNet_cmpaddr(IPaddress* a, IPaddress* b)
 {
 	return (a->host == b->host && (b->port == 0 || a->port == b->port));
 }
 
-static boolean NET_CanGet(void)
+static boolean SDLNet_CanGet(void)
 {
 	return myset?(SDLNet_CheckSockets(myset,0)  == 1):false;
 }
 
-static boolean NET_Get(void)
+static boolean SDLNet_Get(void)
 {
 	INT32 mystatus;
 	INT32 newnode;
@@ -109,7 +109,7 @@ static boolean NET_Get(void)
 			newnode++;
 			M_Memcpy(&clientaddress[newnode], &mypacket.address, sizeof (IPaddress));
 			DEBFILE(va("New node detected: node:%d address:%s\n", newnode,
-					NET_GetNodeAddress(newnode)));
+					SDLNet_GetNodeAddress(newnode)));
 			doomcom->remotenode = newnode; // good packet from a game player
 			doomcom->datalength = mypacket.len;
 			for (i = 0; i < numbans; i++)
@@ -117,12 +117,12 @@ static boolean NET_Get(void)
 				if (NET_cmpaddr(&mypacket.address, &banned[i]))
 				{
 					DEBFILE("This dude has been banned\n");
-					NET_bannednode[newnode] = true;
+					SDLNet_bannednode[newnode] = true;
 					break;
 				}
 			}
 			if (i == numbans)
-				NET_bannednode[newnode] = false;
+				SDLNet_bannednode[newnode] = false;
 			return true;
 		}
 		else
@@ -139,13 +139,13 @@ static boolean NET_Get(void)
 }
 
 #if 0
-static boolean NET_CanSend(void)
+static boolean SDLNet_CanSend(void)
 {
 	return true;
 }
 #endif
 
-static void NET_Send(void)
+static void SDLNet_Send(void)
 {
 	if (!doomcom->remotenode)
 		return;
@@ -156,20 +156,20 @@ static void NET_Send(void)
 	}
 }
 
-static void NET_FreeNodenum(INT32 numnode)
+static void SDLNet_FreeNodenum(INT32 numnode)
 {
 	// can't disconnect from self :)
 	if (!numnode)
 		return;
 
-	DEBFILE(va("Free node %d (%s)\n", numnode, NET_GetNodeAddress(numnode)));
+	DEBFILE(va("Free node %d (%s)\n", numnode, SDLNet_GetNodeAddress(numnode)));
 
 	SDLNet_UDP_Unbind(mysocket,numnode-1);
 
 	memset(&clientaddress[numnode], 0, sizeof (IPaddress));
 }
 
-static UDPsocket NET_Socket(void)
+static UDPsocket SDLNet_Socket(void)
 {
 	UDPsocket temp = NULL;
 	Uint16 portnum = 0;
@@ -229,14 +229,14 @@ static void I_InitSDLNetDriver(void)
 	init_SDLNet_driver = true;
 }
 
-static void NET_CloseSocket(void)
+static void SDLNet_CloseSocket(void)
 {
 	if (mysocket)
 		SDLNet_UDP_Close(mysocket);
 	mysocket = NULL;
 }
 
-static SINT8 NET_NetMakeNodewPort(const char *hostname, const char *port)
+static SINT8 SDLNet_NetMakeNodewPort(const char *hostname, const char *port)
 {
 	INT32 newnode;
 	UINT16 portnum = sock_port;
@@ -263,23 +263,23 @@ static SINT8 NET_NetMakeNodewPort(const char *hostname, const char *port)
 }
 
 
-static boolean NET_OpenSocket(void)
+static boolean SDLNet_NetOpenSocket(void)
 {
 	memset(clientaddress, 0, sizeof (clientaddress));
 
 	//I_OutputMsg("SDL_Net Code starting up\n");
 
-	I_NetSend = NET_Send;
-	I_NetGet = NET_Get;
-	I_NetCloseSocket = NET_CloseSocket;
-	I_NetFreeNodenum = NET_FreeNodenum;
-	I_NetMakeNodewPort = NET_NetMakeNodewPort;
+	I_NetSend = SDLNet_Send;
+	I_NetGet = SDLNet_Get;
+	I_NetCloseSocket = SDLNet_CloseSocket;
+	I_NetFreeNodenum = SDLNet_FreeNodenum;
+	I_NetMakeNodewPort = SDLNet_NetMakeNodewPort;
 
-	//I_NetCanSend = NET_CanSend;
+	//I_NetCanSend = SDLNet_CanSend;
 
 	// build the socket but close it first
-	NET_CloseSocket();
-	mysocket = NET_Socket();
+	SDLNet_CloseSocket();
+	mysocket = SDLNet_Socket();
 
 	if (!mysocket)
 		return false;
@@ -299,7 +299,7 @@ static boolean NET_OpenSocket(void)
 	return true;
 }
 
-static boolean NET_Ban(INT32 node)
+static boolean SDLNet_Ban(INT32 node)
 {
 	if (numbans == MAXBANS)
 		return false;
@@ -310,7 +310,7 @@ static boolean NET_Ban(INT32 node)
 	return true;
 }
 
-static boolean NET_SetBanAddress(const char *address, const char *mask)
+static boolean SDLNet_SetBanAddress(const char *address, const char *mask)
 {
 	(void)mask;
 	if (bans == MAXBANS)
@@ -322,7 +322,7 @@ static boolean NET_SetBanAddress(const char *address, const char *mask)
 	return true;
 }
 
-static void NET_ClearBans(void)
+static void SDLNet_ClearBans(void)
 {
 	numbans = 0;
 }
@@ -422,13 +422,13 @@ boolean I_InitNetwork(void)
 	}
 
 	mypacket.maxlen = hardware_MAXPACKETLENGTH;
-	I_NetOpenSocket = NET_OpenSocket;
-	I_Ban = NET_Ban;
-	I_ClearBans = NET_ClearBans;
-	I_GetNodeAddress = NET_GetNodeAddress;
-	I_GetBanAddress = NET_GetBanAddress;
-	I_SetBanAddress = NET_SetBanAddress;
-	bannednode = NET_bannednode;
+	I_NetOpenSocket = SDLnet_NetOpenSocket;
+	I_Ban = SDLNet_Ban;
+	I_ClearBans = SDLNet_ClearBans;
+	I_GetNodeAddress = SDLNet_GetNodeAddress;
+	I_GetBanAddress = SDLNet_GetBanAddress;
+	I_SetBanAddress = SDLNet_SetBanAddress;
+	bannednode = SDLNet_bannednode;
 
 	return ret;
 #else
