@@ -113,7 +113,7 @@ typedef union
 #endif
 } mysockaddr_t;
 
-	#ifdef HAVE_MINIUPNPC
+#ifdef HAVE_MINIUPNPC
 	#ifdef MINIUPNP_STATICLIB
 		#include "miniwget.h"
 		#include "miniupnpc.h"
@@ -124,7 +124,7 @@ typedef union
 		#include "miniupnpc/upnpcommands.h"
 	#endif
 		static boolean UPNP_support = true;
-	#endif // HAVE_MINIUPNC
+#endif // HAVE_MINIUPNC
 
 #define MAXBANS 100
 
