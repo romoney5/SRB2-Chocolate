@@ -83,7 +83,7 @@ static boolean SDLNet_CanGet(void)
 	return myset?(SDLNet_CheckSockets(myset,0)  == 1):false;
 }
 
-static boolean SDLNet_Get(void)
+static boolean SDLNet_NetGet(void)
 {
 	INT32 mystatus;
 	INT32 newnode;
@@ -145,7 +145,7 @@ static boolean SDLNet_CanSend(void)
 }
 #endif
 
-static void SDLNet_Send(void)
+static void SDLNet_NetSend(void)
 {
 	if (!doomcom->remotenode)
 		return;
@@ -269,8 +269,8 @@ static boolean SDLNet_NetOpenSocket(void)
 
 	//I_OutputMsg("SDL_Net Code starting up\n");
 
-	I_NetSend = SDLNet_Send;
-	I_NetGet = SDLNet_Get;
+	I_NetSend = SDLNet_NetSend;
+	I_NetGet = SDLNet_NetGet;
 	I_NetCloseSocket = SDLNet_CloseSocket;
 	I_NetFreeNodenum = SDLNet_FreeNodenum;
 	I_NetMakeNodewPort = SDLNet_NetMakeNodewPort;
