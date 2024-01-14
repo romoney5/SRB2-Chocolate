@@ -533,7 +533,7 @@ void Command_Numnodes(void)
 #endif
 
 // Returns true if a packet was received from a new node, false in all other cases
-static boolean SOCK_Get(void)
+static boolean SOCK_NetGet(void)
 {
 	size_t i;
 	int j;
@@ -671,7 +671,7 @@ static inline ssize_t SOCK_SendToAddr(SOCKET_TYPE socket, mysockaddr_t *sockaddr
 	return status;
 }
 
-static void SOCK_Send(void)
+static void SOCK_NetSend(void)
 {
 	ssize_t c = ERRSOCKET;
 
@@ -708,12 +708,12 @@ static void SOCK_Send(void)
 	{
 		int e = errno; // save error code so it can't be modified later
 		if (e != ECONNREFUSED && e != EWOULDBLOCK && e != EHOSTUNREACH)
-			I_Error("SOCK_Send, error sending to node %d (%s) #%u: %s", doomcom->remotenode,
+			I_Error("SOCK_NetSend, error sending to node %d (%s) #%u: %s", doomcom->remotenode,
 				SOCK_GetNodeAddress(doomcom->remotenode), e, strerror(e));
 	}
 }
 
-static void SOCK_FreeNodenum(INT32 numnode)
+static void SOCK_NetFreeNodenum(INT32 numnode)
 {
 	// can't disconnect from self :)
 	if (!numnode || numnode > MAXNETNODES)
@@ -1115,7 +1115,7 @@ boolean I_InitTcpDriver(void)
 	return init_tcp_driver;
 }
 
-static void SOCK_CloseSocket(void)
+static void SOCK_NetCloseSocket(void)
 {
 	for (size_t i=0; i < MAXNETNODES+1; i++)
 	{
@@ -1131,7 +1131,7 @@ static void SOCK_CloseSocket(void)
 
 void I_ShutdownTcpDriver(void)
 {
-	SOCK_CloseSocket();
+	SOCK_NetCloseSocket();
 
 	CONS_Printf("I_ShutdownTcpDriver: ");
 #ifdef USE_WINSOCK
@@ -1206,10 +1206,10 @@ static boolean SOCK_NetOpenSocket(void)
 	for (size_t i = 1; i < MAXNETNODES; i++)
 		nodeconnected[i] = false;
 	nodeconnected[BROADCASTADDR] = true;
-	I_NetSend = SOCK_Send;
-	I_NetGet = SOCK_Get;
-	I_NetCloseSocket = SOCK_CloseSocket;
-	I_NetFreeNodenum = SOCK_FreeNodenum;
+	I_NetSend = SOCK_NetSend;
+	I_NetGet = SOCK_NetGet;
+	I_NetCloseSocket = SOCK_NetCloseSocket;
+	I_NetFreeNodenum = SOCK_NetFreeNodenum;
 	I_NetMakeNodewPort = SOCK_NetMakeNodewPort;
 
 #ifdef SELECTTEST
@@ -1219,7 +1219,7 @@ static boolean SOCK_NetOpenSocket(void)
 #endif
 
 	// build the socket but close it first
-	SOCK_CloseSocket();
+	SOCK_NetCloseSocket();
 	return UDP_Socket();
 }
 
