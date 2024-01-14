@@ -61,6 +61,8 @@ static const char *SDLNet_AddrToStr(IPaddress* sk)
 
 static const char *SDLNet_GetNodeAddress(INT32 node)
 {
+	if (node == 0)
+		return "self";
 	if (!nodeconnected[node])
 		return NULL;
 	return SDLNet_AddrToStr(&clientaddress[node]);
