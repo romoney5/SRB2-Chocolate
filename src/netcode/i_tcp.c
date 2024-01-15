@@ -1303,6 +1303,15 @@ static void SOCK_ClearBans(void)
 	numbans = 0;
 }
 
+static boolean SOCK_NetIsNodeIPv6(INT32 node)
+{
+#ifdef NO_IPV6
+	return false;
+#else
+	return clientaddress[node].any.sa_family == AF_INET6;
+#endif
+}
+
 boolean I_InitTcpNetwork(void)
 {
 	char serverhostname[255];
@@ -1398,17 +1407,9 @@ boolean I_InitTcpNetwork(void)
 	I_GetBanMask = SOCK_GetBanMask;
 	I_SetBanAddress = SOCK_SetBanAddress;
 	bannednode = SOCK_bannednode;
+	I_NetIsNodeIPv6 = SOCK_NetIsNodeIPv6;
 
 	return ret;
-}
-
-boolean Net_IsNodeIPv6(INT32 node)
-{
-#ifdef NO_IPV6
-	return false;
-#else
-	return clientaddress[node].any.sa_family == AF_INET6;
-#endif
 }
 
 #include "i_addrinfo.c"
