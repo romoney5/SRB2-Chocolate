@@ -12,6 +12,9 @@
 ///        This is not really OS-dependent because all OSes have the same socket API.
 ///        Just use ifdef for OS-dependent parts.
 
+#define NOOP
+#define HAVE_SOCKSA
+#ifdef HAVE_SOCKSA
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -23,6 +26,7 @@
 	#define HAVE_IPV6
 #endif
 
+#ifdef HAVE_SOCKSA
 #ifdef _WIN32
 	#define USE_WINSOCK
 	#if defined (_WIN64) || defined (HAVE_IPV6)
@@ -35,9 +39,15 @@
 #ifdef USE_WINSOCK2
 	#include <ws2tcpip.h>
 #endif
+#endif
+
+#ifdef HAVE_ENET6A
+#include "enet6/enet.h"
+#endif
 
 #include "../doomdef.h"
 
+#ifdef HAVE_SOCKSA
 #ifdef USE_WINSOCK1
 	#include <winsock.h>
 #else
@@ -112,6 +122,7 @@ typedef union
 	struct sockaddr_in6 ip6;
 #endif
 } mysockaddr_t;
+#endif
 
 #ifdef HAVE_MINIUPNPC
 	#ifdef MINIUPNP_STATICLIB
@@ -137,6 +148,7 @@ typedef union
 
 #include "../doomstat.h"
 
+#ifdef HAVE_SOCKSA
 // win32
 #ifdef USE_WINSOCK
 	// winsock stuff (in winsock a socket is not a file)
@@ -146,8 +158,14 @@ typedef union
 
 #include "i_addrinfo.h"
 #define SELECTTEST
+#endif
 #define DEFAULTPORT "5029"
 
+#define PEERDISCONNECTNORMAL 1
+#define PEERDISCONNECTKICK 2
+#define PEERDISCONNECTBANED 3
+
+#ifdef HAVE_SOCKSA
 #ifdef USE_WINSOCK
 	typedef SOCKET SOCKET_TYPE;
 	#define ERRSOCKET (SOCKET_ERROR)
@@ -159,31 +177,41 @@ typedef union
 	#endif
 	#define ERRSOCKET (-1)
 #endif
+#endif
 
 #define IPV6_MULTICAST_ADDRESS "ff15::57e1:1a12"
 
+#ifdef HAVE_SOCKSA
 // define socklen_t in DOS/Windows if it is not already defined
 #ifdef USE_WINSOCK1
 	typedef int socklen_t;
 #endif
+#endif
 static SOCKET_TYPE mysockets[MAXNETNODES+1] = {ERRSOCKET};
 static size_t mysocketses = 0;
 static int myfamily[MAXNETNODES+1] = {0};
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 static SOCKET_TYPE nodesocket[MAXNETNODES+1] = {ERRSOCKET};
 static mysockaddr_t clientaddress[MAXNETNODES+1];
 static mysockaddr_t broadcastaddress[MAXNETNODES+1];
+	NOOP
 static size_t broadcastaddresses = 0;
-static boolean nodeconnected[MAXNETNODES+1];
+static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
 static mysockaddr_t banned[MAXBANS];
 static UINT8 bannedmask[MAXBANS];
 
 static size_t numbans = 0;
-static boolean SOCK_bannednode[MAXNETNODES+1]; /// \note do we really need the +1?
+static boolean SOCK_bannednode[MAXNETNODES+1] = {FALSE}; /// \note do we really need the +1?
 static boolean init_tcp_driver = false;
 
 static const char *serverport_name = DEFAULTPORT;
 static const char *clientport_name;/* any port */
 
+#ifdef HAVE_SOCKSA
 #ifdef USE_WINSOCK
 // stupid microsoft makes things complicated
 static char *get_WSAErrorStr(int e)
@@ -259,6 +287,7 @@ static const char* inet_ntopA(short af, const void *cp, char *buf, socklen_t len
 }
 #elif !defined (USE_WINSOCK1)
 #define HAVE_NTOP
+#endif
 #endif
 
 #ifdef HAVE_MINIUPNPC // based on old XChat patch
@@ -354,6 +383,7 @@ static const char *SOCK_AddrToStr(mysockaddr_t *sk)
 	int v6 = 0;
 #endif
 	void *addr;
+	NOOP
 
 	if(sk->any.sa_family == AF_INET)
 		addr = &sk->ip4.sin_addr;
@@ -363,6 +393,8 @@ static const char *SOCK_AddrToStr(mysockaddr_t *sk)
 #endif
 	else
 		addr = NULL;
+
+	NOOP
 
 	if(addr == NULL)
 		sprintf(s, "No address");
@@ -400,6 +432,20 @@ static const char *SOCK_GetNodeAddress(INT32 node)
 	if (!nodeconnected[node])
 		return NULL;
 	return SOCK_AddrToStr(&clientaddress[node]);
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 }
 
 static const char *SOCK_GetBanAddress(size_t ban)
@@ -433,9 +479,15 @@ static boolean SOCK_cmpipv6(mysockaddr_t *a, mysockaddr_t *b, UINT8 mask)
 }
 #endif
 
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+
 static boolean SOCK_cmpaddr(mysockaddr_t *a, mysockaddr_t *b, UINT8 mask)
 {
 	UINT32 bitmask = INADDR_NONE;
+	NOOP
 
 	if (a->any.sa_family != b->any.sa_family)
 		return false;
@@ -446,6 +498,11 @@ static boolean SOCK_cmpaddr(mysockaddr_t *a, mysockaddr_t *b, UINT8 mask)
 	if (b->any.sa_family == AF_INET)
 		return (a->ip4.sin_addr.s_addr & bitmask) == (b->ip4.sin_addr.s_addr & bitmask)
 			&& (b->ip4.sin_port == 0 || (a->ip4.sin_port == b->ip4.sin_port));
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 #ifdef HAVE_IPV6
 	else if (b->any.sa_family == AF_INET6)
 		return SOCK_cmpipv6(a, b, mask)
@@ -596,6 +653,30 @@ static boolean SOCK_NetGet(void)
 
 	doomcom->remotenode = -1; // no packet
 	return false;
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 }
 
 // check if we can send (do not go over the buffer)
@@ -894,6 +975,7 @@ static boolean UDP_Socket(void)
 	hints.ai_socktype = SOCK_DGRAM;
 	hints.ai_protocol = IPPROTO_UDP;
 
+	NOOP
 	if (serverrunning)
 		serv = serverport_name;
 	else
@@ -1413,3 +1495,4 @@ boolean I_InitTcpNetwork(void)
 }
 
 #include "i_addrinfo.c"
+#endif

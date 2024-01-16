@@ -10,4 +10,5 @@ d_netcmd.c
 d_netfil.c
 http-mserv.c
 i_tcp.c
+i_enet6.c
 mserv.c

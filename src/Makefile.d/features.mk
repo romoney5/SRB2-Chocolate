@@ -5,7 +5,7 @@
 passthru_opts+=\
 	NO_IPV6 NOHW NOMD5 NOPOSTPROCESSING\
 	MOBJCONSISTANCY PACKETDROP ZDEBUG\
-	NOUPNP NOEXECINFO\
+	NOUPNP NOEXECINFO ENET6\
 
 # build with debugging information
 ifdef DEBUGMODE
@@ -59,6 +59,10 @@ VALGRIND_LDFLAGS=
 $(eval $(call Use_pkg_config,VALGRIND))
 ZDEBUG=1
 opts+=-DHAVE_VALGRIND
+endif
+
+ifdef ENET6
+opts+=-DHAVE_ENET6
 endif
 
 default_packages:=\
