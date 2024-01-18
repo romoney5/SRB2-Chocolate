@@ -187,9 +187,9 @@ typedef union
 	typedef int socklen_t;
 #endif
 #endif
-static ENetHost *myhost;
-NOOP
-NOOP
+static ENetHost *myhosts[MAXNETNODES+1];
+static size_t myhostses = 0;
+static ENetAddressType myfamily[MAXNETNODES+1] = {ENET_ADDRESS_TYPE_ANY};
 static ENetEvent myevent;
 static ENetPeer mypeer[MAXNETNODES+1];
 static ENetPacket mypacket;
@@ -598,73 +598,75 @@ static boolean ENET6_NetGet(void)
 	static char strAddress[64];
 	NOOP
 	
-	while (enet_host_service(myhost, &nodeevent, 0) > 0)
+	for (size_t n = 0; n < myhostses; n++)
 	{
-		switch (nodeevent.type)
+		while (enet_host_service(myhosts[n], &nodeevent, 0) > 0)
 		{
-		case ENET_EVENT_TYPE_NONE:
-			doomcom->remotenode = -1; // no packet
-			return false;
-		case ENET_EVENT_TYPE_CONNECT:
-			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
-			DEBFILE(va("A new client connected from %s:%u.\n", 
-					strAddress,
-					nodeevent.peer -> address.port));
-				// find a free slot
-				nodeindex = getfreenode();
-				if (nodeindex > 0)
-				{
-					nodepeer[nodeindex] = *nodeevent.peer;
-					NOOP
-					DEBFILE(va("New node detected: node:%d address:%s\n", nodeindex,
-							ENET6_GetNodeAddress(nodeindex)));
-					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-					doomcom->datalength = (INT16)nodeevent.packet->dataLength;
-					for (i = 0; i < numbans; i++)
+			switch (nodeevent.type)
+			{
+			case ENET_EVENT_TYPE_NONE:
+				doomcom->remotenode = -1; // no packet
+				return false;
+			case ENET_EVENT_TYPE_CONNECT:
+				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+				DEBFILE(va("A new client connected from %s:%u.\n", 
+						strAddress,
+						nodeevent.peer -> address.port));
+					// find a free slot
+					nodeindex = getfreenode();
+					if (nodeindex > 0)
 					{
-						if (ENET6_cmpaddr(&nodeevent.peer->address, &banned[i], bannedmask[i]))
+						nodepeer[nodeindex] = *nodeevent.peer;
+						NOOP
+						DEBFILE(va("New node detected: node:%d address:%s\n", nodeindex,
+								ENET6_GetNodeAddress(nodeindex)));
+						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
+						doomcom->datalength = (INT16)nodeevent.packet->dataLength;
+						for (i = 0; i < numbans; i++)
 						{
-							ENET6_bannednode[nodeindex] = true;
-							DEBFILE("This dude has been banned\n");
-							break;
+							if (ENET6_cmpaddr(&nodeevent.peer->address, &banned[i], bannedmask[i]))
+							{
+								ENET6_bannednode[nodeindex] = true;
+								DEBFILE("This dude has been banned\n");
+								break;
+							}
 						}
+						if (i == numbans)
+							ENET6_bannednode[nodeindex] = false;
+						return true;
 					}
-					if (i == numbans)
-						ENET6_bannednode[nodeindex] = false;
-					return true;
-				}
-			return true;
-			break;
-		case ENET_EVENT_TYPE_RECEIVE:
-			// find remote node number
-			for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
-			{
-				if (nodeevent.peer->incomingPeerID == nodepeer[nodeindex].incomingPeerID)
+				return true;
+				break;
+			case ENET_EVENT_TYPE_RECEIVE:
+				// find remote node number
+				for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 				{
-					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-					doomcom->datalength = (INT16)nodeevent.packet->dataLength;
-					nodepeer[nodeindex] = *nodeevent.peer;
-					return false;
+					if (nodeevent.peer->incomingPeerID == nodepeer[nodeindex].incomingPeerID)
+					{
+						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
+						doomcom->datalength = (INT16)nodeevent.packet->dataLength;
+						nodepeer[nodeindex] = *nodeevent.peer;
+						return false;
+					}
 				}
-			}
-			return false;
-			break;
-		case ENET_EVENT_TYPE_DISCONNECT:
-		case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
-			// find remote node number
-			for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
-			{
-				if (nodeevent.peer->incomingPeerID == nodepeer[nodeindex].incomingPeerID)
+				return false;
+				break;
+			case ENET_EVENT_TYPE_DISCONNECT:
+			case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+				// find remote node number
+				for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 				{
-					nodeconnected[nodeindex] = false;
-					return false;
+					if (nodeevent.peer->incomingPeerID == nodepeer[nodeindex].incomingPeerID)
+					{
+						nodeconnected[nodeindex] = false;
+						return false;
+					}
 				}
+				return false;
+				break;
 			}
-			return false;
-			break;
 		}
 	}
-	
 }
 
 // check if we can send (do not go over the buffer)
@@ -752,24 +754,24 @@ static void ENET6_NetSend(void)
 
 	if (doomcom->remotenode == BROADCASTADDR)
 	{
-NOOP
-NOOP
+		for (size_t i = 0; i < myhostses; i++)
+		{
 			for (size_t j = 0; j < broadcastaddresses; j++)
 			{
-				NOOP
-					ENET6_SendToPeer(myhost, &broadcastpeer[j]);
+				if (myfamily[i] == broadcastpeer[j].address.type)
+					ENET6_SendToPeer(myhosts[i], &broadcastpeer[j]);
 			}
-NOOP
+	}
 		return;
 	}
-	else if (nodepeer[doomcom->remotenode].state == ENET_PEER_STATE_DISCONNECTED )
+	else if (nodepeer[doomcom->remotenode].state == ENET_PEER_STATE_DISCONNECTING || nodepeer[doomcom->remotenode].state == ENET_PEER_STATE_DISCONNECTED || nodepeer[doomcom->remotenode].state == ENET_PEER_STATE_ZOMBIE)
 	{
-		NOOP
-		NOOP
-				NOOP
-				ENET6_SendToPeer(myhost, &mypeer[doomcom->remotenode]);
-		NOOP
-	return;
+		for (size_t i = 0; i < myhostses; i++)
+		{
+			if (myfamily[i] == nodepeer[doomcom->remotenode].address.type)
+				ENET6_SendToPeer(myhosts[i], &mypeer[doomcom->remotenode]);
+		}
+		return;
 	}
 	else
 	{
@@ -813,46 +815,46 @@ static ENetHost ENET6_Bind(ENetAddressType family, ENetAddress *addr)
 #ifdef FIONBIO
 	NOOP
 #endif
-	mysockaddr_t straddr;
-	socklen_t len = sizeof(straddr);
+	NOOP
+	NOOP
 
-	if (s == (SOCKET_TYPE)ERRSOCKET)
-		return (SOCKET_TYPE)ERRSOCKET;
+	NOOP
+		NOOP
 #ifdef USE_WINSOCK
-	{ // Alam_GBC: disable the new UDP connection reset behavior for Win2k and up
+	NOOP // Alam_GBC: disable the new UDP connection reset behavior for Win2k and up
 #ifdef USE_WINSOCK2
-		DWORD dwBytesReturned = 0;
-		BOOL bfalse = FALSE;
-		WSAIoctl(s, SIO_UDP_CONNRESET, &bfalse, sizeof(bfalse),
-		         NULL, 0, &dwBytesReturned, NULL, NULL);
+		NOOP
+		NOOP
+		NOOP
+		         NOOP
 #else
-		unsigned long falseval = false;
-		ioctl(s, SIO_UDP_CONNRESET, &falseval);
+		NOOP
+		NOOP
 #endif
-	}
+	NOOP
 #endif
 
-	memcpy(&straddr, addr, addrlen);
-	I_OutputMsg("Binding to %s\n", SOCK_AddrToStr(&straddr));
+	NOOP
+	I_OutputMsg("Binding to %s\n", ENET6_AddrToStr(addr));
 
-	if (family == AF_INET)
+	if (family == ENET_ADDRESS_TYPE_IPV4)
 	{
-		if (straddr.ip4.sin_addr.s_addr == htonl(INADDR_ANY))
+		if (enet_address_is_any(addr))
 		{
-			opt = true;
-			opts = (socklen_t)sizeof(opt);
-			setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (char *)&opt, opts);
+			NOOP
+			NOOP
+			NOOP
 		}
 		// make it broadcastable
-		opt = true;
-		opts = (socklen_t)sizeof(opt);
-		if (setsockopt(s, SOL_SOCKET, SO_BROADCAST, (char *)&opt, opts))
-		{
-			CONS_Alert(CONS_WARNING, M_GetText("Could not get broadcast rights\n")); // I do not care anymore
-		}
+		NOOP
+		NOOP
+		NOOP
+		NOOP
+			NOOP
+		NOOP
 	}
 #ifdef HAVE_IPV6
-	else if (family == AF_INET6)
+	else if (family == ENET_ADDRESS_TYPE_IPV6)
 	{
 		if (memcmp(&straddr.ip6.sin6_addr, &in6addr_any, sizeof(in6addr_any)) == 0) //IN6_ARE_ADDR_EQUAL
 		{
@@ -880,7 +882,7 @@ static ENetHost ENET6_Bind(ENetAddressType family, ENetAddress *addr)
 	}
 
 #ifdef HAVE_IPV6
-	if (family == AF_INET6)
+	if (family == ENET_ADDRESS_TYPE_IPV6)
 	{
 		// we need to set all of this *after* binding to an address!
 		if (memcmp(&straddr.ip6.sin6_addr, &in6addr_any, sizeof(in6addr_any)) == 0) //IN6_ARE_ADDR_EQUAL
