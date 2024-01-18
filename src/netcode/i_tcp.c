@@ -194,11 +194,9 @@ static int myfamily[MAXNETNODES+1] = {0};
 	NOOP
 	NOOP
 	NOOP
-	NOOP
 static SOCKET_TYPE nodesocket[MAXNETNODES+1] = {ERRSOCKET};
 static mysockaddr_t clientaddress[MAXNETNODES+1];
 static mysockaddr_t broadcastaddress[MAXNETNODES+1];
-	NOOP
 static size_t broadcastaddresses = 0;
 static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
 static mysockaddr_t banned[MAXBANS];

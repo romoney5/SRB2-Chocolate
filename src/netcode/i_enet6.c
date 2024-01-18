@@ -188,16 +188,14 @@ typedef union
 #endif
 #endif
 static ENetHost *myhost;
-static size_t myhostses = 0;
-static ENetAddressType myfamily[MAXNETNODES+1] = {ENET_ADDRESS_TYPE_ANY};
+NOOP
+NOOP
 static ENetEvent myevent;
 static ENetPeer mypeer[MAXNETNODES+1];
 static ENetPacket mypacket;
 static ENetHost *nodehost;
 static ENetEvent nodeevent;
 static ENetPeer nodepeer[MAXNETNODES+1];
-static ENetAddress clientaddress[MAXNETNODES+1];
-static ENetAddress broadcastaddress[MAXNETNODES+1];
 static ENetPeer broadcastpeer[MAXNETNODES+1];
 static size_t broadcastaddresses = 0;
 static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
@@ -518,20 +516,20 @@ static boolean ENET6_cmpaddr(ENetAddress *a, ENetAddress *b, UINT8 mask)
   *          How? Because it removes nodes that are connected but not in game,
   *          which is exactly what clients downloading a file are.
   */
-static void cleanupnodes(void)
-{
-	if (!Playing())
-		return;
+NOOP
+NOOP
+	NOOP
+		NOOP
 
 	// Why can't I start at zero?
-	for (SINT8 j = 1; j < MAXNETNODES; j++)
-		if (!(netnodes[j].ingame || SendingFile(j)))
-			nodeconnected[j] = false;
-}
+	NOOP
+		NOOP
+			NOOP
+NOOP
 
 static SINT8 getfreenode(void)
 {
-	cleanupnodes();
+	NOOP
 
 	for (SINT8 j = 0; j < MAXNETNODES; j++)
 		if (!nodeconnected[j])
@@ -597,11 +595,10 @@ static boolean ENET6_NetGet(void)
 {
 	size_t i;
 	int nodeindex;
-	ENetAddress fromaddress;
 	static char strAddress[64];
 	NOOP
 	
-	while (enet_host_service(nodehost, &nodeevent, 0) > 0)
+	while (enet_host_service(myhost, &nodeevent, 0) > 0)
 	{
 		switch (nodeevent.type)
 		{
@@ -609,15 +606,6 @@ static boolean ENET6_NetGet(void)
 			doomcom->remotenode = -1; // no packet
 			return false;
 		case ENET_EVENT_TYPE_CONNECT:
-			for (i = 0; i < numbans; i++)
-			{
-				if (ENET6_cmpaddr(&nodeevent.peer->address, &banned[i], bannedmask[i]))
-				{ 
-					DEBFILE("This dude has been banned\n");
-					enet_peer_disconnect_later(nodeevent.peer, PEERDISCONNECTBANED);
-					return false;
-				}
-			}
 			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 			DEBFILE(va("A new client connected from %s:%u.\n", 
 					strAddress,
@@ -627,7 +615,7 @@ static boolean ENET6_NetGet(void)
 				if (nodeindex > 0)
 				{
 					nodepeer[nodeindex] = *nodeevent.peer;
-					clientaddress[nodeindex] = nodeevent.peer->address;
+					NOOP
 					DEBFILE(va("New node detected: node:%d address:%s\n", nodeindex,
 							ENET6_GetNodeAddress(nodeindex)));
 					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
@@ -651,7 +639,7 @@ static boolean ENET6_NetGet(void)
 			// find remote node number
 			for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 			{
-				if (ENET6_cmpaddr(&fromaddress, &clientaddress[nodeindex], 0))
+				if (nodeevent.peer->incomingPeerID == nodepeer[nodeindex].incomingPeerID)
 				{
 					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
 					doomcom->datalength = (INT16)nodeevent.packet->dataLength;
@@ -666,7 +654,7 @@ static boolean ENET6_NetGet(void)
 			// find remote node number
 			for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 			{
-				if (ENET6_cmpaddr(&fromaddress, &clientaddress[nodeindex], 0))
+				if (nodeevent.peer->incomingPeerID == nodepeer[nodeindex].incomingPeerID)
 				{
 					nodeconnected[nodeindex] = false;
 					return false;
@@ -764,28 +752,28 @@ static void ENET6_NetSend(void)
 
 	if (doomcom->remotenode == BROADCASTADDR)
 	{
-		for (size_t i = 0; i < myhostses; i++)
-		{
+NOOP
+NOOP
 			for (size_t j = 0; j < broadcastaddresses; j++)
 			{
-				if (myfamily[i] == broadcastaddress[j].type)
-					ENET6_SendToPeer(myhost, broadcastpeer[j]);
+				NOOP
+					ENET6_SendToPeer(myhost, &broadcastpeer[j]);
 			}
-		}
+NOOP
 		return;
 	}
 	else if (nodepeer[doomcom->remotenode].state == ENET_PEER_STATE_DISCONNECTED )
 	{
-		for (size_t i = 0; i < myhostes; i++)
-		{
-	NOOP
-				ENET6_SendToPeer(myhost, mypeer[doomcom->remotenode]);
-	NOOP
-		return;
+		NOOP
+		NOOP
+				NOOP
+				ENET6_SendToPeer(myhost, &mypeer[doomcom->remotenode]);
+		NOOP
+	return;
 	}
 	else
 	{
-		ENET6_SendToPeer(nodehost, clientpeer[doomcom->remotenode]);
+		ENET6_SendToPeer(nodehost, &nodepeer[doomcom->remotenode]);
 	}
 
 	NOOP
@@ -794,7 +782,7 @@ static void ENET6_NetSend(void)
 	NOOP
 	NOOP
 	NOOP
-	}
+	NOOP
 }
 
 static void ENET6_NetFreeNodenum(INT32 numnode)
@@ -806,9 +794,10 @@ static void ENET6_NetFreeNodenum(INT32 numnode)
 	DEBFILE(va("Free node %d (%s)\n", numnode, ENET6_GetNodeAddress(numnode)));
 
 	nodeconnected[numnode] = false;
-	enet_peer_disconnect_now(nodepeer[numnode], PEERDISCONNECTNORMAL);
+	enet_peer_disconnect_now(&nodepeer[numnode], PEERDISCONNECTNORMAL);
 
-	memset(&clientaddress[numnode], 0, sizeof (ENetAddress));
+	// put invalid address
+	NOOP
 }
 
 //
@@ -816,13 +805,13 @@ static void ENET6_NetFreeNodenum(INT32 numnode)
 //
 
 // allocate a host
-static SOCKET_TYPE ENET6_Bind(int family, struct sockaddr *addr, socklen_t addrlen)
+static ENetHost ENET6_Bind(ENetAddressType family, ENetAddress *addr)
 {
-	SOCKET_TYPE s = socket(family, SOCK_DGRAM, IPPROTO_UDP);
-	int opt;
-	socklen_t opts;
+	NOOP
+	NOOP
+	NOOP
 #ifdef FIONBIO
-	unsigned long trueval = true;
+	NOOP
 #endif
 	mysockaddr_t straddr;
 	socklen_t len = sizeof(straddr);
