@@ -197,6 +197,7 @@ static int myfamily[MAXNETNODES+1] = {0};
 static SOCKET_TYPE nodesocket[MAXNETNODES+1] = {ERRSOCKET};
 static mysockaddr_t clientaddress[MAXNETNODES+1];
 static mysockaddr_t broadcastaddress[MAXNETNODES+1];
+NOOP
 static size_t broadcastaddresses = 0;
 static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
 static mysockaddr_t banned[MAXBANS];
@@ -375,10 +376,10 @@ static const char *SOCK_AddrToStr(mysockaddr_t *sk)
 	static char s[64]; // 255.255.255.255:65535 or
 	// [ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff]:65535
 #ifdef HAVE_NTOP
-#ifdef HAVE_IPV6
-	int v6 = (sk->any.sa_family == AF_INET6);
-#else
 	int v6 = 0;
+#ifdef HAVE_IPV6
+	If (sk->any.sa_family == AF_INET6);
+		v6 = 1;
 #endif
 	void *addr;
 	NOOP

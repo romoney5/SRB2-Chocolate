@@ -196,6 +196,7 @@ static ENetPacket mypacket;
 static ENetHost *nodehost;
 static ENetEvent nodeevent;
 static ENetPeer nodepeer[MAXNETNODES+1];
+static ENetPacket nodepacket;
 static ENetPeer broadcastpeer[MAXNETNODES+1];
 static size_t broadcastaddresses = 0;
 static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
@@ -374,27 +375,27 @@ static const char *ENET6_AddrToStr(ENetAddress *sk)
 {
 	static char s[64]; // 255.255.255.255:65535 or
 	// [ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff]:65535
-#ifdef HAVE_IPV6
-#ifdef HAVE_IPV6
-	int v6 = (sk->type == ENET_ADDRESS_TYPE_IPV6);
-#else
+#ifdef HAVE_ENET6
 	int v6 = 0;
-#endif
-	void *addr;
-	int error;
-
-	if(sk->type == ENET_ADDRESS_TYPE_IPV4)
-		addr = &sk->host.v4;
 #ifdef HAVE_IPV6
-	else if(sk->type == ENET_ADDRESS_TYPE_IPV6)
-		addr = &sk->host.v6;
+	if (sk->type == ENET_ADDRESS_TYPE_IPV6)
+		v6 = 1;
 #endif
-	else
-		addr = NULL;
+	int error;
+	NOOP
+
+	NOOP
+		NOOP
+#ifdef HAVE_IPV6
+	NOOP
+		NOOP
+#endif
+	NOOP
+		NOOP
 
 	error = enet_address_get_host_ip(sk, s, sizeof (s) - v6);
 
-	if(addr == NULL)
+	if(sk->type == ENET_ADDRESS_TYPE_ANY)
 		sprintf(s, "No address");
 	else if(error != 0)
 		sprintf(s, "Unknown family type, error");
