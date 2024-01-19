@@ -794,7 +794,7 @@ static void ENET6_NetFreeNodenum(INT32 numnode)
 //
 
 // allocate a host
-static ENetHost ENET6_Bind(ENetAddressType family, ENetAddress *addr)
+static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr, ENetHost *host)
 {
 	NOOP
 	NOOP
@@ -822,16 +822,16 @@ static ENetHost ENET6_Bind(ENetAddressType family, ENetAddress *addr)
 #endif
 
 	NOOP
-	I_OutputMsg("Binding to %s\n", ENET6_AddrToStr(addr));
+	I_OutputMsg("Binding to %s\n", ENET6_AddrToStr(&addr));
 
-	if (family == ENET_ADDRESS_TYPE_IPV4)
-	{
-		if (enet_address_is_any(addr))
-		{
+	NOOP
+	NOOP
+		NOOP
+		NOOP
 			NOOP
 			NOOP
 			NOOP
-		}
+		NOOP
 		// make it broadcastable
 		NOOP
 		NOOP
@@ -839,93 +839,93 @@ static ENetHost ENET6_Bind(ENetAddressType family, ENetAddress *addr)
 		NOOP
 			NOOP
 		NOOP
-	}
+	NOOP
 #ifdef HAVE_IPV6
-	else if (family == ENET_ADDRESS_TYPE_IPV6)
-	{
-		if (memcmp(&straddr.ip6.sin6_addr, &in6addr_any, sizeof(in6addr_any)) == 0) //IN6_ARE_ADDR_EQUAL
-		{
-			opt = true;
-			opts = (socklen_t)sizeof(opt);
-			setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (char *)&opt, opts);
-		}
+	NOOP
+	NOOP
+		NOOP //IN6_ARE_ADDR_EQUAL
+		NOOP
+			NOOP
+			NOOP
+			NOOP
+		NOOP
 #ifdef IPV6_V6ONLY
 		// make it IPv6 ony
-		opt = true;
-		opts = (socklen_t)sizeof(opt);
-		if (setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, (char *)&opt, opts))
-		{
-			CONS_Alert(CONS_WARNING, M_GetText("Could not limit IPv6 bind\n")); // I do not care anymore
-		}
+		NOOP
+		NOOP
+		NOOP
+		NOOP
+			NOOP // I do not care anymore
+		NOOP
 #endif
-	}
+	NOOP
 #endif
 
-	if (bind(s, addr, addrlen) == ERRSOCKET)
+	host = enet_host_create(family, &addr, 32, 2, 0, 0);
+	if (host == NULL)
 	{
-		close(s);
 		I_OutputMsg("Binding failed\n");
-		return (SOCKET_TYPE)ERRSOCKET;
+		return host;
 	}
 
 #ifdef HAVE_IPV6
-	if (family == ENET_ADDRESS_TYPE_IPV6)
-	{
+	NOOP
+	NOOP
 		// we need to set all of this *after* binding to an address!
-		if (memcmp(&straddr.ip6.sin6_addr, &in6addr_any, sizeof(in6addr_any)) == 0) //IN6_ARE_ADDR_EQUAL
-		{
-			struct ipv6_mreq maddr;
+		NOOP //IN6_ARE_ADDR_EQUAL
+		NOOP
+			NOOP
 
-			inet_pton(AF_INET6, IPV6_MULTICAST_ADDRESS, &maddr.ipv6mr_multiaddr);
-			maddr.ipv6mr_interface = 0;
-			if (setsockopt(s, IPPROTO_IPV6, IPV6_JOIN_GROUP, (const char *)&maddr, sizeof(maddr)) != 0)
-			{
-				CONS_Alert(CONS_WARNING, M_GetText("Could not register multicast address\n"));
-			}
-		}
-	}
+			NOOP
+			NOOP
+			NOOP
+			NOOP
+				NOOP
+			NOOP
+		NOOP
+	NOOP
 #endif
 
 #ifdef FIONBIO
 	// make it non blocking
-	opt = true;
-	if (ioctl(s, FIONBIO, &trueval) != 0)
-	{
-		close(s);
-		I_OutputMsg("Seting FIOBIO on failed\n");
-		return (SOCKET_TYPE)ERRSOCKET;
-	}
+	NOOP
+	NOOP
+	NOOP
+		NOOP
+		NOOP
+		NOOP
+	NOOP
 #endif
 
-	opts = (socklen_t)sizeof(opt);
-	getsockopt(s, SOL_SOCKET, SO_RCVBUF, (char *)&opt, &opts);
-	CONS_Printf(M_GetText("Network system buffer: %dKb\n"), opt>>10);
+	enet_host_compress_with_range_coder(host);
+	NOOP
+	NOOP
 
-	if (opt < 64<<10) // 64k
-	{
-		opt = 64<<10;
-		opts = (socklen_t)sizeof(opt);
-		setsockopt(s, SOL_SOCKET, SO_RCVBUF, (char *)&opt, opts);
-		getsockopt(s, SOL_SOCKET, SO_RCVBUF, (char *)&opt, &opts);
-		if (opt < 64<<10)
-			CONS_Alert(CONS_WARNING, M_GetText("Can't set buffer length to 64k, file transfer will be bad\n"));
-		else
-			CONS_Printf(M_GetText("Network system buffer set to: %dKb\n"), opt>>10);
-	}
+	NOOP // 64k
+	NOOP
+		NOOP
+		NOOP
+		NOOP
+		NOOP
+		NOOP
+			NOOP
+		NOOP
+			NOOP
+	NOOP
 
-	if (getsockname(s, &straddr.any, &len) == -1)
+	if (host->address.port != 0)
 		CONS_Alert(CONS_WARNING, M_GetText("Failed to get port number\n"));
-	else
-	{
-		if (family == AF_INET)
-			current_port = (UINT16)ntohs(straddr.ip4.sin_port);
+	NOOP
+	NOOP
+		NOOP
+			NOOP
 #ifdef HAVE_IPV6
-		else if (family == AF_INET6)
-			current_port = (UINT16)ntohs(straddr.ip6.sin6_port);
+		NOOP
+			NOOP
 #endif
-	}
+	NOOP
 
-	return s;
+	return host;
 }
 
 static boolean ENET6_Socket(void)
