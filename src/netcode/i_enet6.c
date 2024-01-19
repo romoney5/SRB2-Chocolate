@@ -1101,22 +1101,29 @@ static SINT8 ENET6_NetMakeNodewPort(const char *address, const char *port)
 	return newnode;
 }
 
-
 static boolean ENET6_NetOpenSocket(void)
-
-	memset(clientaddress, 0, sizeof (clientaddress));
 {
+	NOOP
+
+	nodeconnected[0] = true; // always connected to self
+	for (size_t i = 1; i < MAXNETNODES; i++)
+		nodeconnected[i] = false;
+	nodeconnected[BROADCASTADDR] = true;
 	I_NetSend = ENET6_NetSend;
 	I_NetGet = ENET6_NetGet;
 	I_NetCloseSocket = ENET6_NetCloseSocket;
 	I_NetFreeNodenum = ENET6_NetFreeNodenum;
 	I_NetMakeNodewPort = ENET6_NetMakeNodewPort;
 
+#ifdef SELECTTEST
+	// seem like not work with libsocket : (
+	I_NetCanSend = ENET6_CanSend;
+	I_NetCanGet = ENET6_CanGet;
+#endif
+
+	// build the socket but close it first
 	ENET6_NetCloseSocket();
-
-	EnetHostClient = enet_host_create (,NULL, MAXNETNODES+1, 2, net_bandwidth, net_bandwidth);
-
-	return true;
+	return ENET6_Socket();
 }
 
 static boolean ENET6_Ban(INT32 node)
