@@ -428,23 +428,9 @@ static const char *ENET6_GetNodeAddress(INT32 node)
 {
 	if (node == 0)
 		return "self";
-	switch (nodepeer[node].state)
-	{
-		case ENET_PEER_STATE_CONNECTING:
-		case ENET_PEER_STATE_ACKNOWLEDGING_CONNECT:
-		case ENET_PEER_STATE_CONNECTION_PENDING:
-		case ENET_PEER_STATE_CONNECTION_SUCCEEDED:
-		case ENET_PEER_STATE_CONNECTED:
-			return ENET6_AddrToStr(&nodepeer[node].address);
-			break;
-		case ENET_PEER_STATE_DISCONNECTED:
-		case ENET_PEER_STATE_DISCONNECT_LATER:
-		case ENET_PEER_STATE_DISCONNECTING:
-		case ENET_PEER_STATE_ACKNOWLEDGING_DISCONNECT:
-		case ENET_PEER_STATE_ZOMBIE:
-			return NULL;
-			break;
-	}
+	if (!nodeconnected[node])
+		return NULL;
+	return ENET6_AddrToStr(&nodepeer[node].address);
 }
 
 static const char *ENET6_GetBanAddress(size_t ban)

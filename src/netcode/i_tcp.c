@@ -431,20 +431,6 @@ static const char *SOCK_GetNodeAddress(INT32 node)
 	if (!nodeconnected[node])
 		return NULL;
 	return SOCK_AddrToStr(&clientaddress[node]);
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
 }
 
 static const char *SOCK_GetBanAddress(size_t ban)
