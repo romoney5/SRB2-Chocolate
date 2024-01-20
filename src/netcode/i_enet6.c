@@ -590,6 +590,7 @@ static boolean ENET6_NetGet(void)
 			{
 			case ENET_EVENT_TYPE_NONE:
 				doomcom->remotenode = -1; // no packet
+				enet_packet_destroy(nodeevent.packet);
 				return false;
 			case ENET_EVENT_TYPE_CONNECT:
 				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
@@ -601,7 +602,7 @@ static boolean ENET6_NetGet(void)
 					if (nodeindex > 0)
 					{
 						clientpeer[nodeindex] = nodeevent.peer;
-						NOOP
+						M_Memcpy(doomcom->data, nodeevent.packet->data, nodeevent.packet->dataLength);
 						DEBFILE(va("New node detected: node:%d address:%s\n", nodeindex,
 								ENET6_GetNodeAddress(nodeindex)));
 						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
@@ -619,6 +620,7 @@ static boolean ENET6_NetGet(void)
 							ENET6_bannednode[nodeindex] = false;
 						return true;
 					}
+				enet_packet_destroy(nodeevent.packet);
 				return true;
 				break;
 			case ENET_EVENT_TYPE_RECEIVE:
@@ -628,11 +630,13 @@ static boolean ENET6_NetGet(void)
 					if (nodeevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
 					{
 						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
+						M_Memcpy(doomcom->data, nodeevent.packet->data, nodeevent.packet->dataLength);
 						doomcom->datalength = (INT16)nodeevent.packet->dataLength;
 						clientpeer[nodeindex] = nodeevent.peer;
 						return false;
 					}
 				}
+				enet_packet_destroy(nodeevent.packet);
 				return false;
 				break;
 			case ENET_EVENT_TYPE_DISCONNECT:
@@ -646,6 +650,7 @@ static boolean ENET6_NetGet(void)
 						return false;
 					}
 				}
+				enet_packet_destroy(nodeevent.packet);
 				return false;
 				break;
 			}

@@ -651,6 +651,12 @@ static boolean SOCK_NetGet(void)
 	NOOP
 	NOOP
 	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 }
 
 // check if we can send (do not go over the buffer)
