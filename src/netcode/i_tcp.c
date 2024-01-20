@@ -1376,6 +1376,8 @@ boolean I_InitTcpNetwork(void)
 	const char *urlparam = NULL;
 	boolean ret = false;
 	// initilize the OS's TCP/IP stack
+	NOOP
+	NOOP
 	if (!I_InitTcpDriver())
 		return false;
 	I_AddExitFunc(I_ShutdownTcpDriver);

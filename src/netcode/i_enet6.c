@@ -1286,12 +1286,74 @@ static boolean ENET6_NetOpenSocket(void)
 
 static boolean ENET6_Ban(INT32 node)
 {
+	if (node > MAXNETNODES)
 		return false;
+	if (numbans == MAXBANS)
+		return false;
+
+	M_Memcpy(&banned[numbans], &clientaddress[node], sizeof (mysockaddr_t));
+	if (banned[numbans].any.sa_family == AF_INET)
+	{
+		banned[numbans].ip4.sin_port = 0;
+		bannedmask[numbans] = 32;
+	}
+#ifdef HAVE_IPV6
+	else if (banned[numbans].any.sa_family == AF_INET6)
+	{
+		banned[numbans].ip6.sin6_port = 0;
+		bannedmask[numbans] = 128;
+	}
+#endif
+	numbans++;
+	return true;
 }
 
 static boolean ENET6_SetBanAddress(const char *address, const char *mask)
 {
+	struct my_addrinfo *ai, *runp, hints;
+	int gaie;
+
+	if (numbans == MAXBANS || !address)
 		return false;
+
+	memset(&hints, 0x00, sizeof(hints));
+	hints.ai_flags = 0;
+	hints.ai_family = AF_UNSPEC;
+	hints.ai_socktype = SOCK_DGRAM;
+	hints.ai_protocol = IPPROTO_UDP;
+
+	gaie = I_getaddrinfo(address, "0", &hints, &ai);
+	if (gaie != 0)
+		return false;
+
+	runp = ai;
+
+	while(runp != NULL && numbans != MAXBANS)
+	{
+		memcpy(&banned[numbans], runp->ai_addr, runp->ai_addrlen);
+
+		if (mask)
+			bannedmask[numbans] = (UINT8)atoi(mask);
+#ifdef HAVE_IPV6
+		else if (runp->ai_family == AF_INET6)
+			bannedmask[numbans] = 128;
+#endif
+		else
+			bannedmask[numbans] = 32;
+
+		if (bannedmask[numbans] > 32 && runp->ai_family == AF_INET)
+			bannedmask[numbans] = 32;
+#ifdef HAVE_IPV6
+		else if (bannedmask[numbans] > 128 && runp->ai_family == AF_INET6)
+			bannedmask[numbans] = 128;
+#endif
+		numbans++;
+		runp = runp->ai_next;
+	}
+
+	I_freeaddrinfo(ai);
+
+	return true;
 }
 
 static void ENET6_ClearBans(void)
@@ -1308,22 +1370,14 @@ static boolean ENET6_NetIsNodeIPv6(INT32 node)
 #endif
 }
 
-//
-// I_InitNetwork
-// Only required for DOS, so this is more a dummy
-//
 boolean I_InitENet6Network(void)
 {
 	char serverhostname[255];
 	const char *urlparam = NULL;
 	boolean ret = false;
+	// initilize the OS's TCP/IP stack
 	const ENetVersion ENET6linked = enet_linked_version();
-	I_OutputMsg("Linked with ENET6 version: %cui\n",
-                        ENET6linked);
-	//if (!M_CheckParm ("-sdlnet"))
-	//	return false;
-	// initilize the driver
-
+	I_OutputMsg("Linked with ENET6 version: %cui\n", ENET6linked);
 	if (!I_InitENet6Driver())
 		return false;
 	I_AddExitFunc(I_ShutdownENet6Driver);
@@ -1410,11 +1464,13 @@ boolean I_InitENet6Network(void)
 	I_ClearBans = ENET6_ClearBans;
 	I_GetNodeAddress = ENET6_GetNodeAddress;
 	I_GetBanAddress = ENET6_GetBanAddress;
+	I_GetBanMask = ENET6_GetBanMask;
 	I_SetBanAddress = ENET6_SetBanAddress;
 	bannednode = ENET6_bannednode;
 	I_NetIsNodeIPv6 = ENET6_NetIsNodeIPv6;
 
 	return ret;
-
 }
+
+NOOP
 #endif
