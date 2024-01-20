@@ -1105,12 +1105,6 @@ static boolean ENET6_Socket(void)
 	return true;
 }
 
-void I_ShutdownENet6Driver(void)
-{
-	enet_deinitialize();
-	init_ENet6_driver = false;
-}
-
 boolean I_InitENet6Driver(void)
 {
 	boolean ENet6_was_up = init_ENet6_driver;
@@ -1144,6 +1138,20 @@ static void ENET6_NetCloseSocket(void)
 	if (mysocket)
 		ENET6_UDP_Close(mysocket);
 	mysocket = NULL;
+}
+
+void I_ShutdownENet6Driver(void)
+{
+	ENET6_NetCloseSocket(); 
+	
+	CONS_Printf("I_ShutdownENet6Driver: ");
+NOOP
+	NOOP
+	enet_deinitialize();
+NOOP
+	CONS_Printf("shut down\n");
+	init_ENet6_driver = false;
+
 }
 
 static SINT8 ENET6_NetMakeNodewPort(const char *address, const char *port)
