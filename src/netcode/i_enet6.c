@@ -1108,17 +1108,60 @@ static boolean ENET6_Socket(void)
 boolean I_InitENet6Driver(void)
 {
 	boolean ENet6_was_up = init_ENet6_driver;
-	if (init_ENet6_driver)
-		I_ShutdownENet6Driver();
-	if (enet_initialize() == -1)
+	if (!init_ENet6_driver)
 	{
-		init_ENet6_driver = 0;
-		return init_ENet6_driver; // No good!
+NOOP
+NOOP
+		NOOP
+NOOP
+		NOOP
+NOOP
+		NOOP
+		const int ENET6result = enet_initialize();
+		if (ENET6result == 0)
+		{
+			NOOP
+			NOOP
+			NOOP
+				NOOP
+					NOOP
+					NOOP
+				NOOP
+					NOOP
+					NOOP
+				NOOP
+					NOOP
+					NOOP
+				NOOP
+					NOOP
+					NOOP
+				NOOP
+					NOOP
+					NOOP
+			NOOP
+			NOOP
+				init_ENet6_driver = true;
+		}
+NOOP
+		NOOP
+			NOOP
+		NOOP
+			NOOP
+			NOOP
+		NOOP
+NOOP
+		NOOP
+			NOOP
+		NOOP
+			NOOP
+			NOOP
+		NOOP
+NOOP
+		NOOP
+		NOOP
+NOOP
+		NOOP
 	}
-	D_SetDoomcom();
-	mypacket.data = doomcom->data;
-	init_ENet6_driver = true;
-	
 
 	if (!ENet6_was_up && init_ENet6_driver)
 	{
