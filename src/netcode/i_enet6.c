@@ -1291,16 +1291,16 @@ static boolean ENET6_Ban(INT32 node)
 	if (numbans == MAXBANS)
 		return false;
 
-	M_Memcpy(&banned[numbans], &clientaddress[node], sizeof (mysockaddr_t));
-	if (banned[numbans].any.sa_family == AF_INET)
+	M_Memcpy(&banned[numbans], &clientpeer[node]->address, sizeof (ENetAddress));
+	if (banned[numbans].type == ENET_ADDRESS_TYPE_IPV4)
 	{
-		banned[numbans].ip4.sin_port = 0;
+		banned[numbans].port = 0;
 		bannedmask[numbans] = 32;
 	}
 #ifdef HAVE_IPV6
-	else if (banned[numbans].any.sa_family == AF_INET6)
+	else if (banned[numbans].type == ENET_ADDRESS_TYPE_IPV6)
 	{
-		banned[numbans].ip6.sin6_port = 0;
+		banned[numbans].port = 0;
 		bannedmask[numbans] = 128;
 	}
 #endif
