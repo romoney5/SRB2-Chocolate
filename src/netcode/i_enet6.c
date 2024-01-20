@@ -1366,7 +1366,7 @@ static boolean ENET6_NetIsNodeIPv6(INT32 node)
 #ifdef NO_IPV6
 	return false;
 #else
-	return clientaddress[node].type == ENET_ADDRESS_TYPE_IPV6;
+	return clientpeer[node]->address.type == ENET_ADDRESS_TYPE_IPV6;
 #endif
 }
 
