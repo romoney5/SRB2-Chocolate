@@ -1310,48 +1310,48 @@ static boolean ENET6_Ban(INT32 node)
 
 static boolean ENET6_SetBanAddress(const char *address, const char *mask)
 {
-	struct my_addrinfo *ai, *runp, hints;
+	ENetAddress BanAddress;
 	int gaie;
 
 	if (numbans == MAXBANS || !address)
 		return false;
 
-	memset(&hints, 0x00, sizeof(hints));
-	hints.ai_flags = 0;
-	hints.ai_family = AF_UNSPEC;
-	hints.ai_socktype = SOCK_DGRAM;
-	hints.ai_protocol = IPPROTO_UDP;
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 
-	gaie = I_getaddrinfo(address, "0", &hints, &ai);
+	gaie = enet_address_set_host(&BanAddress, ENET_ADDRESS_TYPE_ANY, address);
 	if (gaie != 0)
 		return false;
 
-	runp = ai;
+	NOOP
 
-	while(runp != NULL && numbans != MAXBANS)
+	while(gaie == 0 && numbans != MAXBANS)
 	{
-		memcpy(&banned[numbans], runp->ai_addr, runp->ai_addrlen);
+		memcpy(&banned[numbans], &BanAddress, sizeof (ENetAddress));
 
 		if (mask)
 			bannedmask[numbans] = (UINT8)atoi(mask);
 #ifdef HAVE_IPV6
-		else if (runp->ai_family == AF_INET6)
+		else if (BanAddress.type == ENET_ADDRESS_TYPE_IPV6)
 			bannedmask[numbans] = 128;
 #endif
 		else
 			bannedmask[numbans] = 32;
 
-		if (bannedmask[numbans] > 32 && runp->ai_family == AF_INET)
+		if (bannedmask[numbans] > 32 && BanAddress.type == ENET_ADDRESS_TYPE_IPV4)
 			bannedmask[numbans] = 32;
 #ifdef HAVE_IPV6
-		else if (bannedmask[numbans] > 128 && runp->ai_family == AF_INET6)
+		else if (bannedmask[numbans] > 128 && BanAddress.type == ENET_ADDRESS_TYPE_IPV6)
 			bannedmask[numbans] = 128;
 #endif
 		numbans++;
-		runp = runp->ai_next;
+		gaie = -1;
 	}
 
-	I_freeaddrinfo(ai);
+	NOOP
 
 	return true;
 }
