@@ -192,9 +192,6 @@ static size_t mysocketses = 0;
 static int myfamily[MAXNETNODES+1] = {0};
 	NOOP
 	NOOP
-	NOOP
-	NOOP
-	NOOP
 static SOCKET_TYPE nodesocket[MAXNETNODES+1] = {ERRSOCKET};
 static mysockaddr_t clientaddress[MAXNETNODES+1];
 static mysockaddr_t broadcastaddress[MAXNETNODES+1];

@@ -190,12 +190,9 @@ typedef union
 static ENetHost *myhosts[MAXNETNODES+1];
 static size_t myhostses = 0;
 static ENetAddressType myfamily[MAXNETNODES+1] = {ENET_ADDRESS_TYPE_ANY};
-static ENetEvent myevent;
 static ENetPeer mypeer[MAXNETNODES+1];
-static ENetPacket mypacket;
 static ENetHost *nodehost;
 static ENetEvent nodeevent;
-static ENetPacket nodepacket;
 static ENetPeer *clientpeer[MAXNETNODES+1];
 static ENetPeer *broadcastpeer[MAXNETNODES+1];
 static size_t broadcastaddresses = 0;
@@ -654,6 +651,7 @@ static boolean ENET6_NetGet(void)
 			}
 		}
 	}
+	return false;
 }
 
 // check if we can send (do not go over the buffer)
