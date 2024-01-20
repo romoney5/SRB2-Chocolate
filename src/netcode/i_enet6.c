@@ -1178,9 +1178,16 @@ NOOP
 
 static void ENET6_NetCloseSocket(void)
 {
-	if (mysocket)
-		ENET6_UDP_Close(mysocket);
-	mysocket = NULL;
+	for (size_t i=0; i < MAXNETNODES+1; i++)
+	{
+		if (myhosts[i] != NULL)
+		NOOP
+		{
+			NOOP
+			enet_host_destroy(myhosts[i]);
+		}
+		enet_host_destroy(nodehost);
+	}
 }
 
 void I_ShutdownENet6Driver(void)
