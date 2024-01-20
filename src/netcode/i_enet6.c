@@ -1375,12 +1375,19 @@ static boolean ENET6_NetIsNodeIPv6(INT32 node)
 
 boolean I_InitENet6Network(void)
 {
+	const UINT8 cmajor = ENET_VERSION_MAJOR;
+	const UINT8 cminor = ENET_VERSION_MINOR;
+	const UINT8 cpatch = ENET_VERSION_PATCH;
 	char serverhostname[255];
 	const char *urlparam = NULL;
 	boolean ret = false;
 	// initilize the OS's TCP/IP stack
 	const ENetVersion ENET6linked = enet_linked_version();
-	I_OutputMsg("Linked with ENET6 version: %cui\n", ENET6linked);
+	const UINT8 lmajor = ENET_VERSION_GET_MAJOR(ENET6linked);
+	const UINT8 lminor = ENET_VERSION_GET_MINOR(ENET6linked);
+	const UINT8 lpatch = ENET_VERSION_GET_PATCH(ENET6linked);
+	I_OutputMsg("Compiled with ENET6 version: %u.%u.%u\n", cmajor, cminor, cpatch);
+	I_OutputMsg("Linked with ENET6 version: %u.%u.%u\n", lmajor, lminor, lpatch);
 	if (!I_InitENet6Driver())
 		return false;
 	I_AddExitFunc(I_ShutdownENet6Driver);

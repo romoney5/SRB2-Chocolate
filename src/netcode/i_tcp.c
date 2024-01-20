@@ -1375,10 +1375,17 @@ static boolean SOCK_NetIsNodeIPv6(INT32 node)
 
 boolean I_InitTcpNetwork(void)
 {
+	NOOP
+	NOOP
+	NOOP
 	char serverhostname[255];
 	const char *urlparam = NULL;
 	boolean ret = false;
 	// initilize the OS's TCP/IP stack
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 	NOOP
 	NOOP
 	if (!I_InitTcpDriver())
