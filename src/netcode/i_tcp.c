@@ -194,10 +194,10 @@ static int myfamily[MAXNETNODES+1] = {0};
 	NOOP
 	NOOP
 	NOOP
+	NOOP
 static SOCKET_TYPE nodesocket[MAXNETNODES+1] = {ERRSOCKET};
 static mysockaddr_t clientaddress[MAXNETNODES+1];
 static mysockaddr_t broadcastaddress[MAXNETNODES+1];
-NOOP
 static size_t broadcastaddresses = 0;
 static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
 static mysockaddr_t banned[MAXBANS];
@@ -654,14 +654,6 @@ static boolean SOCK_NetGet(void)
 	NOOP
 	NOOP
 	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
 }
 
 // check if we can send (do not go over the buffer)
@@ -960,7 +952,6 @@ static boolean UDP_Socket(void)
 	hints.ai_socktype = SOCK_DGRAM;
 	hints.ai_protocol = IPPROTO_UDP;
 
-	NOOP
 	if (serverrunning)
 		serv = serverport_name;
 	else
