@@ -1193,7 +1193,6 @@ static void ENET6_NetCloseSocket(void)
 void I_ShutdownENet6Driver(void)
 {
 	ENET6_NetCloseSocket(); 
-	
 	CONS_Printf("I_ShutdownENet6Driver: ");
 NOOP
 	NOOP
@@ -1207,28 +1206,56 @@ NOOP
 static SINT8 ENET6_NetMakeNodewPort(const char *address, const char *port)
 {
 	SINT8 newnode = -1;
-	ENetPeer newpeer;
+	ENetPeer *newpeer;
 	ENetAddress hostnameIP;
-	size_t i;
+	NOOP
 
 	 if (!port || !port[0])
-		port = atoi(DEFAULTPORT);
+		hostnameIP.port = atoi(DEFAULTPORT);
 
 	DEBFILE(va("Creating new node: %s@%s\n", address, port));
 
-	enet_address_set_host(&hostnameIP, ENET_ADDRESS_TYPE_ANY, *address);
-	hostnameIP.port = port;
+	enet_address_set_host(&hostnameIP, ENET_ADDRESS_TYPE_ANY, address);
+	hostnameIP.port = atoi(port);
+	NOOP
+	NOOP
+	NOOP
 
-	newpeer = enet_host_connect(EnetHostClient, &hostnameIP, 2, 0); 
+	newpeer = enet_host_connect(nodehost, &hostnameIP, 2, 0); 
 	if (newpeer != NULL)
 	{
 		newnode = getfreenode();
 	}
-	if (newnode == NULL)
+	if (newnode == -1)
 	{
+		NOOP
 		return -1;
 	}
+	NOOP
+		NOOP
 
+	NOOP
+	NOOP
+		// test ip address of server
+		NOOP
+		NOOP
+			/* sendto tests that there is a network to this
+				address */
+			NOOP
+					NOOP
+						NOOP
+			NOOP
+				NOOP
+				NOOP
+			NOOP
+		NOOP
+
+		NOOP
+			NOOP
+		NOOP
+			NOOP
+	NOOP
+	NOOP
 	return newnode;
 }
 
