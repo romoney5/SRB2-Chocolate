@@ -196,12 +196,12 @@ static ENetEvent nodeevent;
 static ENetPeer *clientpeer[MAXNETNODES+1];
 static ENetPeer *broadcastpeer[MAXNETNODES+1];
 static size_t broadcastaddresses = 0;
-static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
+static boolean nodeconnected[MAXNETNODES+1] = {false};
 static ENetAddress banned[MAXBANS];
 static UINT8 bannedmask[MAXBANS];
 
 static size_t numbans = 0;
-static boolean ENET6_bannednode[MAXNETNODES+1] = {FALSE}; /// \note do we really need the +1?
+static boolean ENET6_bannednode[MAXNETNODES+1] = {false}; /// \note do we really need the +1?
 static boolean init_ENet6_driver = false;
 
 static const char *serverport_name = DEFAULTPORT;
@@ -372,7 +372,7 @@ static const char *ENET6_AddrToStr(ENetAddress *sk)
 {
 	static char s[64]; // 255.255.255.255:65535 or
 	// [ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff]:65535
-#ifdef HAVE_ENET6
+#ifdef HAVE_ENET6A
 	int v6 = 0;
 #ifdef HAVE_IPV6
 	if (sk->type == ENET_ADDRESS_TYPE_IPV6)
@@ -412,7 +412,7 @@ static const char *ENET6_AddrToStr(ENetAddress *sk)
 #else
 	if (sk->type == ENET_ADDRESS_TYPE_IPV4)
 	{
-		strcpy(s, enet_address_get_host_ip(sk, s, sizeof (s) - v6));
+		strcpy(s, enet_address_get_host_ip(sk, s, sizeof (s)));
 		if (sk->port != 0) strcat(s, va(":%d", sk->port));
 	}
 	else

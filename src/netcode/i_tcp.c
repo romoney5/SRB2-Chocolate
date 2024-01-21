@@ -196,12 +196,12 @@ static SOCKET_TYPE nodesocket[MAXNETNODES+1] = {ERRSOCKET};
 static mysockaddr_t clientaddress[MAXNETNODES+1];
 static mysockaddr_t broadcastaddress[MAXNETNODES+1];
 static size_t broadcastaddresses = 0;
-static boolean nodeconnected[MAXNETNODES+1] = {FALSE};
+static boolean nodeconnected[MAXNETNODES+1] = {false};
 static mysockaddr_t banned[MAXBANS];
 static UINT8 bannedmask[MAXBANS];
 
 static size_t numbans = 0;
-static boolean SOCK_bannednode[MAXNETNODES+1] = {FALSE}; /// \note do we really need the +1?
+static boolean SOCK_bannednode[MAXNETNODES+1] = {false}; /// \note do we really need the +1?
 static boolean init_tcp_driver = false;
 
 static const char *serverport_name = DEFAULTPORT;
