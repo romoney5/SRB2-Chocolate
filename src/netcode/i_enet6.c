@@ -823,8 +823,8 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 	NOOP
 #endif
 
-	NOOP
-	I_OutputMsg("Binding to %s\n", ENET6_AddrToStr(&addr));
+	if (family != ENET_ADDRESS_TYPE_ANY && addr.port != 0)
+		I_OutputMsg("Binding to %s\n", ENET6_AddrToStr(&addr));
 
 	NOOP
 	NOOP
@@ -863,10 +863,7 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 	NOOP
 #endif
 
-	if (family != ENET_ADDRESS_TYPE_ANY)
 		host = enet_host_create(family, &addr, 32, 2, 0, 0);
-	else
-		host = enet_host_create(ENET_ADDRESS_TYPE_ANY, NULL, 32, 2, 0, 0);
 	if (host == NULL)
 	{
 		NOOP
@@ -919,7 +916,7 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 			NOOP
 	NOOP
 
-	if (host->address.port == 0)
+	if (family != ENET_ADDRESS_TYPE_ANY && addr.port != 0 && host->address.port == 0)
 		CONS_Alert(CONS_WARNING, M_GetText("Failed to get port number\n"));
 	NOOP
 	NOOP
@@ -949,12 +946,12 @@ static boolean ENET6_Socket(void)
 		enet_host_destroy(myhosts[s]);
 	NOOP
 		enet_host_destroy(nodehost);
-	NOOP
+	myhostses = 0;
 	s = 0;
 
 	NOOP
-	nodehost = ENET6_Bind(ENET_ADDRESS_TYPE_ANY, BindAddress);
-	NOOP
+	nodehost = enet_host_create(ENET_ADDRESS_TYPE_ANY, NULL, MAXNETNODES, 1, 0, 0);
+	enet_host_compress_with_range_coder(nodehost);
 	NOOP
 	NOOP
 
@@ -977,7 +974,7 @@ static boolean ENET6_Socket(void)
 					if (myhosts[s] != NULL)
 					{
 						NOOP
-						myfamily[s] = ENET_ADDRESS_TYPE_IPV4;
+						myfamily[s] = ENET_ADDRESS_TYPE_IPV6;
 						s++;
 #ifdef HAVE_MINIUPNPC
 						if (UPNP_support)
@@ -1034,7 +1031,7 @@ static boolean ENET6_Socket(void)
 					NOOP
 					while (gaie == 0 && s < MAXNETNODES+1)
 					{
-						myhosts[s] = ENET6_Bind(ENET_ADDRESS_TYPE_IPV6, BindAddress);
+						myhosts[s] = ENET6_Bind(ENET_ADDRESS_TYPE_ANY, BindAddress);
 						if (myhosts[s] != NULL)
 						{
 							NOOP
@@ -1097,7 +1094,7 @@ static boolean ENET6_Socket(void)
 #ifdef HAVE_IPV6
 	if (b_ipv6)
 	{
-		enet_address_set_host(&ClientAddress, ENET_ADDRESS_TYPE_IPV4, IPV6_MULTICAST_ADDRESS); 
+		enet_address_set_host(&ClientAddress, ENET_ADDRESS_TYPE_IPV6, IPV6_MULTICAST_ADDRESS); 
 		ClientAddress.port = atoi(DEFAULTPORT);
 		NOOP
 		broadcastpeer[s] = enet_host_connect (nodehost, &ClientAddress, 2, 0);
@@ -1187,17 +1184,20 @@ NOOP
 
 static void ENET6_NetCloseSocket(void)
 {
-	for (size_t i=0; i < MAXNETNODES+1; i++)
+	for (size_t i = (myhostses+1); i != 0; i--)
 	{
-		if (myhosts[i] != NULL)
-		NOOP
+		if (myhosts[(i-1)] != NULL)
 		{
-			NOOP
-			enet_host_destroy(myhosts[i]);
-			myhosts[i] = NULL;
+			DEBFILE(va("Free MYHOST %d\n", (i-1)));
+			enet_host_destroy(myhosts[(i-1)]);
+			myhosts[(i-1)] = NULL;
 		}
-		//enet_host_destroy(nodehost);
 	}
+	myhostses = 0;
+	if (nodehost != NULL)
+		DEBFILE(va("Free NODEHOST\n"));
+		enet_host_destroy(nodehost);
+	nodehost = NULL;
 }
 
 void I_ShutdownENet6Driver(void)
@@ -1232,7 +1232,7 @@ static SINT8 ENET6_NetMakeNodewPort(const char *address, const char *port)
 	NOOP
 	NOOP
 
-	newpeer = enet_host_connect(nodehost, &hostnameIP, 2, 0); 
+	newpeer = enet_host_connect(nodehost, &hostnameIP, 1, 0); 
 	if (newpeer != NULL)
 	{
 		newnode = getfreenode();
