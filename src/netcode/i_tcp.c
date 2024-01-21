@@ -379,7 +379,6 @@ static const char *SOCK_AddrToStr(mysockaddr_t *sk)
 		v6 = 1;
 #endif
 	void *addr;
-	NOOP
 
 	if(sk->any.sa_family == AF_INET)
 		addr = &sk->ip4.sin_addr;
@@ -864,6 +863,10 @@ static SOCKET_TYPE UDP_Bind(int family, struct sockaddr *addr, socklen_t addrlen
 	}
 #endif
 
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 	if (bind(s, addr, addrlen) == ERRSOCKET)
 	{
 		close(s);
@@ -1080,6 +1083,7 @@ static boolean UDP_Socket(void)
 	clientaddress[s].ip4.sin_port = htons(0);
 	clientaddress[s].ip4.sin_addr.s_addr = htonl(INADDR_LOOPBACK); //GetLocalAddress(); // my own ip
 	s++;
+	NOOP
 
 	s = 0;
 
@@ -1088,6 +1092,7 @@ static boolean UDP_Socket(void)
 	broadcastaddress[s].ip4.sin_port = htons(atoi(DEFAULTPORT));
 	broadcastaddress[s].ip4.sin_addr.s_addr = htonl(INADDR_BROADCAST);
 	s++;
+	NOOP
 
 #ifdef HAVE_IPV6
 	if (b_ipv6)
@@ -1098,6 +1103,7 @@ static boolean UDP_Socket(void)
 		inet_pton(AF_INET6, IPV6_MULTICAST_ADDRESS, &broadcastaddress[s].ip6.sin6_addr);
 		broadcastaddress[s].ip6.sin6_scope_id = 0;
 		s++;
+		NOOP
 	}
 #endif
 
@@ -1215,6 +1221,8 @@ static SINT8 SOCK_NetMakeNodewPort(const char *address, const char *port)
 
 	 if (!port || !port[0])
 		port = DEFAULTPORT;
+	NOOP
+	NOOP
 
 	DEBFILE(va("Creating new node: %s@%s\n", address, port));
 
