@@ -187,9 +187,9 @@ typedef union
 	typedef int socklen_t;
 #endif
 #endif
-static ENetHost *myhosts[MAXNETNODES+1];
-static size_t myhostses = 0;
-static ENetAddressType myfamily[MAXNETNODES+1] = {ENET_ADDRESS_TYPE_ANY};
+static ENetHost *myhost;
+//static size_t myhostses = 0;
+//static ENetAddressType myfamily[MAXNETNODES+1] = {ENET_ADDRESS_TYPE_ANY};
 static ENetPeer *mypeer[MAXNETNODES+1];
 static ENetHost *nodehost;
 static ENetEvent nodeevent;
@@ -581,19 +581,21 @@ static boolean ENET6_NetGet(void)
 	static char strAddress[64];
 	NOOP
 	
-	for (size_t n = 0; n < myhostses; n++)
+	if (myhost != NULL)
 	{
-		while (enet_host_service(myhosts[n], &nodeevent, 1) != -1)
+		while (enet_host_service(myhost, &nodeevent, 1) != -1)
 		{
 			switch (nodeevent.type)
 			{
 			case ENET_EVENT_TYPE_NONE:
+				//DEBFILE("ENET6_NetGet: ENET_EVENT_TYPE_NONE\n");
 				doomcom->remotenode = -1; // no packet
 				enet_packet_destroy(nodeevent.packet);
 				return false;
+				break;
 			case ENET_EVENT_TYPE_CONNECT:
 				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
-				DEBFILE(va("A new client connected from %s:%u.\n", 
+				DEBFILE(va("ENET6_NetGet: A new client connected from %s:%u.\n", 
 						strAddress,
 						nodeevent.peer -> address.port));
 					// find a free slot
@@ -602,7 +604,7 @@ static boolean ENET6_NetGet(void)
 					{
 						clientpeer[nodeindex] = nodeevent.peer;
 						M_Memcpy(doomcom->data, nodeevent.packet->data, nodeevent.packet->dataLength);
-						DEBFILE(va("New node detected: node:%d address:%s\n", nodeindex,
+						DEBFILE(va("ENET6_NetGet: New node detected: node:%d address:%s\n", nodeindex,
 								ENET6_GetNodeAddress(nodeindex)));
 						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
 						doomcom->datalength = (INT16)nodeevent.packet->dataLength;
@@ -611,7 +613,7 @@ static boolean ENET6_NetGet(void)
 							if (ENET6_cmpaddr(&nodeevent.peer->address, &banned[i], bannedmask[i]))
 							{
 								ENET6_bannednode[nodeindex] = true;
-								DEBFILE("This dude has been banned\n");
+								DEBFILE("ENET6_NetGet: This dude has been banned\n");
 								break;
 							}
 						}
@@ -623,11 +625,16 @@ static boolean ENET6_NetGet(void)
 				return true;
 				break;
 			case ENET_EVENT_TYPE_RECEIVE:
+				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 				// find remote node number
+				DEBFILE(va("ENET6_NetGet: get packet from %s:%u.\n", 
+						strAddress,
+						nodeevent.peer -> address.port));
 				for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 				{
 					if (nodeevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
 					{
+						DEBFILE(va("ENET6_NetGet: this packet is from %u.\n", nodeindex));
 						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
 						M_Memcpy(doomcom->data, nodeevent.packet->data, nodeevent.packet->dataLength);
 						doomcom->datalength = (INT16)nodeevent.packet->dataLength;
@@ -640,11 +647,16 @@ static boolean ENET6_NetGet(void)
 				break;
 			case ENET_EVENT_TYPE_DISCONNECT:
 			case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 				// find remote node number
+				DEBFILE(va("ENET6_NetGet: get disconnect event from %s:%u.\n", 
+					strAddress,
+					nodeevent.peer -> address.port));
 				for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 				{
 					if (nodeevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
 					{
+						DEBFILE(va("node %u disconnected.\n", nodeindex));
 						nodeconnected[nodeindex] = false;
 						return false;
 					}
@@ -708,7 +720,7 @@ static boolean ENET6_CanGet(void)
 }
 #endif
 
-static ssize_t ENET6_SendToPeer(ENetHost *host, ENetPeer *enet6Peer)
+static ssize_t ENET6_SendToPeer(ENetPeer *enet6Peer)
 {
 	ENetPacket *packet;
 #ifdef HAVE_IPV6
@@ -730,7 +742,6 @@ static ssize_t ENET6_SendToPeer(ENetHost *host, ENetPeer *enet6Peer)
 	DEBFILE(va("Prepared packet of %u btyes to %s.\n", (doomcom->datalength + 1), ENET6_AddrToStr(&enet6Peer->address)));
 	enet_peer_send(enet6Peer, 0, packet);
 	DEBFILE(va("Sent packet of %u btyes.\n", packet->dataLength));
-	enet_host_flush(host);
 		NOOP
 	NOOP
 	return true;
@@ -738,6 +749,10 @@ static ssize_t ENET6_SendToPeer(ENetHost *host, ENetPeer *enet6Peer)
 
 static void ENET6_NetSend(void)
 {
+	size_t k;
+	int nodeindex;
+	static char strAddress[64];
+	
 	DEBFILE(va("ENET6_NetSend: sending to node %u.\n", (doomcom->remotenode)));
 
 	if (!nodeconnected[doomcom->remotenode])
@@ -746,59 +761,103 @@ static void ENET6_NetSend(void)
 	if (doomcom->remotenode == BROADCASTADDR)
 	{
 		DEBFILE(va("ENET6_NetSend: sending to BROADCASTADDR.\n"));
-		for (size_t i = 0; i < myhostses; i++)
-		{
-			DEBFILE(va("ENET6_NetSend: sending from MYHOST %u.\n", i ));
+		//for (size_t i = 0; i < myhostses; i++)
+		//{
+			DEBFILE(va("ENET6_NetSend: sending from MYHOST.\n"));
 			for (size_t j = 0; j < broadcastaddresses; j++)
 			{
 				DEBFILE(va("ENET6_NetSend: sending to broadcastpeer %u.\n", j ));
-				if (myfamily[i] == broadcastpeer[j]->address.type)
-				{
-					ENET6_SendToPeer(myhosts[i], broadcastpeer[j]);
+				//if (myfamily[i] == broadcastpeer[j]->address.type)
+				//{
+					ENET6_SendToPeer(broadcastpeer[j]);
 					DEBFILE(va("ENET6_NetSend: sent to broadcastpeer %u.\n", j ));
-				}
+				//}
 			}
-	}
-		return;
+	//}
 	}
 	else if (mypeer[doomcom->remotenode] != NULL)
 	{
 		DEBFILE(va("ENET6_NetSend: sending to mypeer.\n" ));
-		for (size_t i = 0; i < myhostses; i++)
-		{
-			if (myfamily[i] <= clientpeer[doomcom->remotenode]->address.type)
-			{
-				ENET6_SendToPeer((mypeer[doomcom->remotenode]->host), (mypeer[doomcom->remotenode]));
-				enet_host_flush((mypeer[doomcom->remotenode]->host));
-			}
-		}
-		return;
+		//for (size_t i = 0; i < myhostses; i++)
+		//{
+			//if (myfamily[i] <= clientpeer[doomcom->remotenode]->address.type)
+			//{
+				ENET6_SendToPeer((mypeer[doomcom->remotenode]));
+			//}
+		//}
 	}
 	else if (clientpeer[doomcom->remotenode] != NULL)
 	{
 		DEBFILE(va("ENET6_NetSend: sending to clientpeer.\n" ));
-		for (size_t i = 0; i < myhostses; i++)
-		{
-			if (myfamily[i] <= clientpeer[doomcom->remotenode]->address.type)
-			{
-				ENET6_SendToPeer((clientpeer[doomcom->remotenode]->host), (clientpeer[doomcom->remotenode]));
-				enet_host_flush((clientpeer[doomcom->remotenode]->host));
-			}
-		}
-		return;
+		//for (size_t i = 0; i < myhostses; i++)
+		//{
+			//if (myfamily[i] <= clientpeer[doomcom->remotenode]->address.type)
+			//{
+				ENET6_SendToPeer((clientpeer[doomcom->remotenode]));
+			//}
+		//}
 	}
 	else
 	{
 		DEBFILE(va("ENET6_NetSend: this is a disconnected node.\n"));
 	}
 
-	NOOP
-	NOOP
-		NOOP
-		NOOP
-			NOOP
-				NOOP
-	NOOP
+	DEBFILE(va("ENET6_NetSend: run enet_host_service.\n" ));
+	while (enet_host_service(nodehost, &nodeevent, 1) != -1)
+	{
+		switch (nodeevent.type)
+		{
+		case ENET_EVENT_TYPE_NONE:
+			DEBFILE("ENET6_NetSend: ENET_EVENT_TYPE_NONE\n");
+			doomcom->remotenode = -1; // no packet
+			enet_packet_destroy(nodeevent.packet);
+			break;
+		case ENET_EVENT_TYPE_CONNECT:
+			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+			DEBFILE(va("ENET6_NetSend: A new client connected from %s:%u.\n", 
+					strAddress,
+					nodeevent.peer -> address.port));
+			enet_packet_destroy(nodeevent.packet);
+			break;
+		case ENET_EVENT_TYPE_RECEIVE:
+			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+			// find remote node number
+			DEBFILE(va("ENET6_NetSend: get packet from %s:%u.\n", 
+					strAddress,
+					nodeevent.peer -> address.port));
+			for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
+			{
+				if (nodeevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
+				{
+					DEBFILE(va("this packet is from %u.\n", nodeindex));
+					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
+					M_Memcpy(doomcom->data, nodeevent.packet->data, nodeevent.packet->dataLength);
+					doomcom->datalength = (INT16)nodeevent.packet->dataLength;
+					clientpeer[nodeindex] = nodeevent.peer;
+				}
+			}
+			enet_packet_destroy(nodeevent.packet);
+			break;
+		case ENET_EVENT_TYPE_DISCONNECT:
+		case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
+			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+			// find remote node number
+			DEBFILE(va("ENET6_NetSend: get disconnect event for %s:%u.\n", 
+				strAddress,
+				nodeevent.peer -> address.port));
+			for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
+			{
+				if (nodeconnected[nodeindex] && clientpeer[nodeindex] != NULL && nodeevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
+				{
+					DEBFILE(va("ENET6_NetSend: node %u disconnected.\n", nodeindex));
+					nodeconnected[nodeindex] = false;
+				}
+			}
+			enet_packet_destroy(nodeevent.packet);
+			break;
+		}
+	}
+	DEBFILE(va("ENET6_NetSend: End.\n"));
 }
 
 static void ENET6_NetFreeNodenum(INT32 numnode)
@@ -807,10 +866,17 @@ static void ENET6_NetFreeNodenum(INT32 numnode)
 	if (!numnode || !nodeconnected[numnode] || numnode > MAXNETNODES)
 		return;
 
-	DEBFILE(va("Free node %d (%s)\n", numnode, ENET6_GetNodeAddress(numnode)));
-
 	nodeconnected[numnode] = false;
-	enet_peer_disconnect_now(clientpeer[numnode], PEERDISCONNECTNORMAL);
+	if (clientpeer[numnode] != NULL)
+	{
+		DEBFILE(va("Free node %d (%s)\n", numnode, ENET6_GetNodeAddress(numnode)));
+		enet_peer_disconnect_now(clientpeer[numnode], PEERDISCONNECTNORMAL);
+	}
+	else
+	{
+		DEBFILE(va("node %d is already freeed\n", numnode));
+	}
+
 
 	// put invalid address
 	NOOP
@@ -888,7 +954,7 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 	NOOP
 #endif
 
-		host = enet_host_create(family, &addr, 32, 2, 0, 0);
+		host = enet_host_create(family, &addr, 32, 1, 0, 0);
 	if (host == NULL)
 	{
 		NOOP
@@ -925,7 +991,7 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 	NOOP
 #endif
 
-	enet_host_compress_with_range_coder(host);
+	//enet_host_compress_with_range_coder(host);
 	NOOP
 	NOOP
 
@@ -958,8 +1024,8 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 
 static boolean ENET6_Socket(void)
 {
-	size_t s;
-	ENetAddress BindAddress, ClientAddress;
+	size_t s = 0;
+	ENetAddress BindAddressv4, BindAddressv6, ClientAddress;
 	int gaie;
 #ifdef HAVE_IPV6
 	const INT32 b_ipv6 = !M_CheckParm("-noipv6");
@@ -967,40 +1033,47 @@ static boolean ENET6_Socket(void)
 	NOOP
 
 
-	for (s = 0; s < myhostses; s++)
-		enet_host_destroy(myhosts[s]);
-	NOOP
+	//for (s = 0; s < myhostses; s++)
+	if (myhost != NULL)
+		enet_host_destroy(myhost);
+	if (nodehost != NULL)
 		enet_host_destroy(nodehost);
-	myhostses = 0;
-	s = 0;
+	//myhostses = 0;
+	//s = 0;
 
 	NOOP
-	nodehost = enet_host_create(ENET_ADDRESS_TYPE_ANY, NULL, MAXNETNODES, 1, 0, 0);
-	enet_host_compress_with_range_coder(nodehost);
-	NOOP
-	NOOP
+	nodehost = enet_host_create(ENET_ADDRESS_TYPE_ANY, NULL, MAXNETNODES, 2, 0, 0);
+	//enet_host_compress_with_range_coder(nodehost);
+	enet_address_build_any(&BindAddressv4, ENET_ADDRESS_TYPE_IPV4);
+	enet_address_build_any(&BindAddressv6, ENET_ADDRESS_TYPE_IPV6);
 
-	if (serverrunning)
-		BindAddress.port = atoi(serverport_name);
-	else
-		BindAddress.port = atoi(clientport_name);
+			if (serverrunning)
+			{
+				BindAddressv4.port = atoi(serverport_name);
+				BindAddressv6.port = atoi(serverport_name);
+			}
+			else
+			{
+				BindAddressv4.port = atoi(clientport_name);
+				BindAddressv6.port = atoi(clientport_name);
+			}
 
 	if (false) //if (M_CheckParm("-bindaddr"))
 	{
 		while (M_IsNextParm())
 		{
-			gaie = enet_address_set_host(&BindAddress, ENET_ADDRESS_TYPE_IPV4, M_GetNextParm());
+			gaie = enet_address_set_host(&BindAddressv4, ENET_ADDRESS_TYPE_IPV4, M_GetNextParm());
 			if (gaie == 0)
 			{
 				NOOP
-				while (gaie == 0 && s < MAXNETNODES+1)
+				while (gaie == 0 )
 				{
-					myhosts[s] = ENET6_Bind(ENET_ADDRESS_TYPE_IPV4, BindAddress);
-					if (myhosts[s] != NULL)
+					myhost = ENET6_Bind(ENET_ADDRESS_TYPE_ANY, BindAddressv4);
+					if (myhost != NULL)
 					{
 						NOOP
-						myfamily[s] = ENET_ADDRESS_TYPE_IPV4;
-						s++;
+						//myfamily[s] = ENET_ADDRESS_TYPE_IPV4;
+						//s++;
 #ifdef HAVE_MINIUPNPC
 						if (UPNP_support)
 						{
@@ -1009,7 +1082,7 @@ static boolean ENET6_Socket(void)
 						}
 #endif
 					}
-					gaie = enet_address_set_host(&BindAddress, ENET_ADDRESS_TYPE_IPV4, M_GetNextParm());
+					gaie = enet_address_set_host(&BindAddressv4, ENET_ADDRESS_TYPE_IPV4, M_GetNextParm());
 				}
 				NOOP
 			}
@@ -1018,17 +1091,16 @@ static boolean ENET6_Socket(void)
 	else
 	{
 		NOOP
-		enet_address_build_any(&BindAddress, ENET_ADDRESS_TYPE_IPV4);
 		{
-			NOOP
-			while (s < MAXNETNODES+1)
+			gaie = 0;
+			while (gaie == 0 )
 			{
-				myhosts[s] = ENET6_Bind(ENET_ADDRESS_TYPE_IPV4, BindAddress);
-				if (myhosts[s] != NULL)
+				myhost = ENET6_Bind(ENET_ADDRESS_TYPE_ANY, BindAddressv6);
+				if (myhost != NULL)
 				{
 					NOOP
-					myfamily[s] = ENET_ADDRESS_TYPE_IPV4;
-					s++;
+					//myfamily[s] = ENET_ADDRESS_TYPE_IPV4;
+					//s++;
 #ifdef HAVE_MINIUPNPC
 					if (UPNP_support)
 					{
@@ -1043,27 +1115,27 @@ static boolean ENET6_Socket(void)
 		}
 	}
 #ifdef HAVE_IPV6
-	if (b_ipv6)
+	if (false)
 	{
 		NOOP
 		if (false) //if (M_CheckParm("-bindaddr6"))
 		{
 			while (M_IsNextParm())
 			{
-				gaie = enet_address_set_host(&BindAddress, ENET_ADDRESS_TYPE_IPV6, M_GetNextParm());
+				gaie = enet_address_set_host(&BindAddressv6, ENET_ADDRESS_TYPE_IPV6, M_GetNextParm());
 				if (gaie == 0)
 				{
 					NOOP
-					while (gaie == 0 && s < MAXNETNODES+1)
+					while (gaie == 0 )
 					{
-						myhosts[s] = ENET6_Bind(ENET_ADDRESS_TYPE_IPV6, BindAddress);
-						if (myhosts[s] != NULL)
+						myhost = ENET6_Bind(ENET_ADDRESS_TYPE_IPV6, BindAddressv6);
+						if (myhost != NULL)
 						{
 							NOOP
-							myfamily[s] = ENET_ADDRESS_TYPE_IPV6;
-							s++;
+							//myfamily[s] = ENET_ADDRESS_TYPE_IPV6;
+							//s++;
 						}
-						gaie = enet_address_set_host(&BindAddress, ENET_ADDRESS_TYPE_IPV6, M_GetNextParm());
+						gaie = enet_address_set_host(&BindAddressv6, ENET_ADDRESS_TYPE_IPV6, M_GetNextParm());
 					}
 					NOOP
 				}
@@ -1072,17 +1144,16 @@ static boolean ENET6_Socket(void)
 		else
 		{
 			NOOP
-			enet_address_build_any(&BindAddress, ENET_ADDRESS_TYPE_IPV6);
 			{
-				NOOP
-				while (s < MAXNETNODES+1)
+				gaie = 0;
+				while (gaie == 0)
 				{
-					myhosts[s] = ENET6_Bind(ENET_ADDRESS_TYPE_IPV6, BindAddress);
-					if (myhosts[s] != NULL)
+					myhost = ENET6_Bind(ENET_ADDRESS_TYPE_IPV6, BindAddressv6);
+					if (myhost != NULL)
 					{
 						NOOP
-						myfamily[s] = ENET_ADDRESS_TYPE_IPV6;
-						s++;
+						//myfamily[s] = ENET_ADDRESS_TYPE_IPV6;
+						//s++;
 					}
 					gaie = -1;
 				}
@@ -1092,8 +1163,9 @@ static boolean ENET6_Socket(void)
 	}
 #endif
 
-	myhostses = s;
-	if (s == 0) // no hosts?
+	//myhostses = s;
+	//if (s == 0) // no hosts?
+	if (myhost != NULL)
 		return false;
 
 	s = 0;
@@ -1101,11 +1173,11 @@ static boolean ENET6_Socket(void)
 	// ip + udp
 	packetheaderlength = 20 + 8; // for stats
 
-	enet_address_build_loopback(&ClientAddress, ENET_ADDRESS_TYPE_IPV4); 
-	ClientAddress.port = 0;
-	clientpeer[s] = enet_host_connect (nodehost, &ClientAddress, 1, 0); //GetLocalAddress(); // my own ip
+	enet_address_set_host(&ClientAddress, ENET_ADDRESS_TYPE_IPV4, "127.0.0.1"); 
+	//ClientAddress.port = 0;
+	clientpeer[0] = enet_host_connect (nodehost, &ClientAddress, 1, 0); //GetLocalAddress(); // my own ip
 	s++;
-	enet_host_flush (nodehost);	
+	//enet_host_flush (nodehost);
 
 	s = 0;
 
@@ -1114,7 +1186,7 @@ static boolean ENET6_Socket(void)
 	ClientAddress.port = atoi(DEFAULTPORT);
 	broadcastpeer[s] = enet_host_connect (nodehost, &ClientAddress, 1, 0); 
 	s++;
-	enet_host_flush (nodehost);
+	//enet_host_flush (nodehost);
 
 #ifdef HAVE_IPV6
 	if (b_ipv6)
@@ -1125,7 +1197,7 @@ static boolean ENET6_Socket(void)
 		broadcastpeer[s] = enet_host_connect (nodehost, &ClientAddress, 1, 0);
 		NOOP
 		s++;
-		enet_host_flush (nodehost);
+		//enet_host_flush (nodehost);
 	}
 #endif
 
@@ -1209,21 +1281,33 @@ NOOP
 
 static void ENET6_NetCloseSocket(void)
 {
-	for (size_t i = myhostses; i != 0; i--)
+	//for (size_t i = myhostses; i != 0; i--)
+	//{
+		//DEBFILE(va("About to free MYHOST %d\n", (i-1)));
+		//if (myhosts[(i-1)] != NULL)
+		//{
+			//DEBFILE(va("Free MYHOST %d\n", (i-1)));
+			//enet_host_destroy(myhosts[(i-1)]);
+			//myhosts[(i-1)] = NULL;
+		//}
+	//}
+	//myhostses = 0;
+	//for (size_t i = MAXNETNODES+1; i != 0; i--)
+	//{
+		
+	//}
+	if (myhost != NULL)
 	{
-		DEBFILE(va("About to free MYHOST %d\n", (i-1)));
-		if (myhosts[(i-1)] != NULL)
-		{
-			DEBFILE(va("Free MYHOST %d\n", (i-1)));
-			enet_host_destroy(myhosts[(i-1)]);
-			myhosts[(i-1)] = NULL;
-		}
+		DEBFILE(va("Free MYHOST\n"));
+		enet_host_destroy(myhost);
+		myhost = NULL;
 	}
-	myhostses = 0;
 	if (nodehost != NULL)
+	{
 		DEBFILE(va("Free NODEHOST\n"));
 		enet_host_destroy(nodehost);
-	nodehost = NULL;
+		nodehost = NULL;
+	}
 }
 
 void I_ShutdownENet6Driver(void)
@@ -1266,7 +1350,7 @@ static SINT8 ENET6_NetMakeNodewPort(const char *address, const char *port)
 	if (newnode == -1)
 	{
 		NOOP
-		return -1;
+		return newnode;
 	}
 	clientpeer[newnode] = newpeer;
 		NOOP
