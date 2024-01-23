@@ -594,7 +594,7 @@ static boolean ENET6_NetGet(void)
 				return false;
 				break;
 			case ENET_EVENT_TYPE_CONNECT:
-				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+				enet_address_get_host_ip(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 				DEBFILE(va("ENET6_NetGet: A new client connected from %s:%u.\n", 
 						strAddress,
 						nodeevent.peer -> address.port));
@@ -625,7 +625,7 @@ static boolean ENET6_NetGet(void)
 				return true;
 				break;
 			case ENET_EVENT_TYPE_RECEIVE:
-				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+				enet_address_get_host_ip(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 				// find remote node number
 				DEBFILE(va("ENET6_NetGet: get packet from %s:%u.\n", 
 						strAddress,
@@ -647,7 +647,7 @@ static boolean ENET6_NetGet(void)
 				break;
 			case ENET_EVENT_TYPE_DISCONNECT:
 			case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
-				enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+				enet_address_get_host_ip(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 				// find remote node number
 				DEBFILE(va("ENET6_NetGet: get disconnect event from %s:%u.\n", 
 					strAddress,
@@ -749,7 +749,7 @@ static ssize_t ENET6_SendToPeer(ENetPeer *enet6Peer)
 
 static void ENET6_NetSend(void)
 {
-	size_t k;
+	//size_t k;
 	int nodeindex;
 	static char strAddress[64];
 	
@@ -813,14 +813,14 @@ static void ENET6_NetSend(void)
 			enet_packet_destroy(nodeevent.packet);
 			break;
 		case ENET_EVENT_TYPE_CONNECT:
-			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+			enet_address_get_host_ip(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 			DEBFILE(va("ENET6_NetSend: A new client connected from %s:%u.\n", 
 					strAddress,
 					nodeevent.peer -> address.port));
 			enet_packet_destroy(nodeevent.packet);
 			break;
 		case ENET_EVENT_TYPE_RECEIVE:
-			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+			enet_address_get_host_ip(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 			// find remote node number
 			DEBFILE(va("ENET6_NetSend: get packet from %s:%u.\n", 
 					strAddress,
@@ -840,7 +840,7 @@ static void ENET6_NetSend(void)
 			break;
 		case ENET_EVENT_TYPE_DISCONNECT:
 		case ENET_EVENT_TYPE_DISCONNECT_TIMEOUT:
-			enet_address_get_host(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
+			enet_address_get_host_ip(&(nodeevent.peer->address), strAddress, sizeof(strAddress));
 			// find remote node number
 			DEBFILE(va("ENET6_NetSend: get disconnect event for %s:%u.\n", 
 				strAddress,
@@ -1042,7 +1042,7 @@ static boolean ENET6_Socket(void)
 	//s = 0;
 
 	NOOP
-	nodehost = enet_host_create(ENET_ADDRESS_TYPE_ANY, NULL, MAXNETNODES, 2, 0, 0);
+	nodehost = enet_host_create(ENET_ADDRESS_TYPE_IPV6, NULL, MAXNETNODES, 2, 0, 0);
 	//enet_host_compress_with_range_coder(nodehost);
 	enet_address_build_any(&BindAddressv4, ENET_ADDRESS_TYPE_IPV4);
 	enet_address_build_any(&BindAddressv6, ENET_ADDRESS_TYPE_IPV6);
@@ -1173,9 +1173,9 @@ static boolean ENET6_Socket(void)
 	// ip + udp
 	packetheaderlength = 20 + 8; // for stats
 
-	enet_address_set_host(&ClientAddress, ENET_ADDRESS_TYPE_IPV4, "127.0.0.1"); 
+	enet_address_set_host(&ClientAddress, ENET_ADDRESS_TYPE_IPV6, "::1"); 
 	//ClientAddress.port = 0;
-	clientpeer[0] = enet_host_connect (nodehost, &ClientAddress, 1, 0); //GetLocalAddress(); // my own ip
+	clientpeer[s] = enet_host_connect (nodehost, &ClientAddress, 1, 0); //GetLocalAddress(); // my own ip
 	s++;
 	//enet_host_flush (nodehost);
 
