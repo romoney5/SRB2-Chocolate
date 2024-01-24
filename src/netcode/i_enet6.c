@@ -1054,12 +1054,20 @@ static boolean ENET6_Socket(void)
 	for (s = 0; s < serverhostes; s++)
 	{
 		if (serverhosts[s] != NULL)
+		{
 			enet_host_destroy(serverhosts[s]);
+			serverhostfamily[s] = ENET_ADDRESS_TYPE_ANY;
+			serverhosts[s] = NULL;
+		}
 	}
 	for (s = 0; s < clienthostes; s++)
 	{
 		if (clienthosts[s] != NULL)
+		{
 			enet_host_destroy(clienthosts[s]);
+			clienthostfamily[s] = ENET_ADDRESS_TYPE_ANY;
+			clienthosts[s] = NULL;
+		}
 	}
 	serverhostes = 0;
 	clienthostes = 0;
@@ -1354,7 +1362,9 @@ static void ENET6_NetCloseSocket(void)
 		{
 			DEBFILE(va("Free serverhost %u\n", s));
 			enet_host_destroy(serverhosts[s]);
+			serverhostfamily[s] = ENET_ADDRESS_TYPE_ANY;
 			serverhosts[s] = NULL;
+			
 		}
 	}
 	for (size_t s = 0; s < clienthostes; s++)
@@ -1363,6 +1373,7 @@ static void ENET6_NetCloseSocket(void)
 		{
 			DEBFILE(va("Free clienthost %u\n", s));
 			enet_host_destroy(clienthosts[s]);
+			clienthostfamily[s] = ENET_ADDRESS_TYPE_ANY;
 			clienthosts[s] = NULL;
 		}
 	}
