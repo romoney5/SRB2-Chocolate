@@ -599,7 +599,7 @@ static boolean ENET6_NetGet(void)
 				switch (serverevent.type)
 				{
 				case ENET_EVENT_TYPE_NONE:
-					//DEBFILE("ENET6_NetGet: ENET_EVENT_TYPE_NONE\n");
+					DEBFILE("ENET6_NetGet: ENET_EVENT_TYPE_NONE\n");
 					doomcom->remotenode = -1; // no packet
 					enet_packet_destroy(serverevent.packet);
 					return false;
@@ -667,7 +667,7 @@ static boolean ENET6_NetGet(void)
 					{
 						if (serverevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID)
 						{
-							DEBFILE(va("node %u disconnected.\n", nodeindex));
+							DEBFILE(va("ENET6_NetGet: node %u disconnected.\n", nodeindex));
 							nodeconnected[nodeindex] = false;
 							return false;
 						}
@@ -750,9 +750,9 @@ static ssize_t ENET6_SendToPeer(ENetHost *enet6Host, ENetPeer *enet6Peer, ENetPa
 	NOOP
 
 	enetPacket = enet_packet_create(doomcom->data, doomcom->datalength + 1, ENET_PACKET_FLAG_RELIABLE);
-	DEBFILE(va("Prepared packet of %u btyes to %s.\n", (doomcom->datalength + 1), ENET6_AddrToStr(&enet6Peer->address)));
+	DEBFILE(va("ENET6_SendToPeer: Prepared packet of %u btyes to %s.\n", (doomcom->datalength + 1), ENET6_AddrToStr(&enet6Peer->address)));
 	enet_peer_send(enet6Peer, 0, enetPacket);
-	DEBFILE(va("Sent packet of %lu btyes.\n", enetPacket->dataLength));
+	DEBFILE(va("ENET6_SendToPeer: Sent packet of %lu btyes.\n", enetPacket->dataLength));
 		NOOP
 	enet_host_flush (enet6Host);
 	return true;
@@ -843,7 +843,7 @@ static void ENET6_NetSend(void)
 				{
 					if (clientevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
 					{
-						DEBFILE(va("this packet is from node %u.\n", nodeindex));
+						DEBFILE(va("ENET6_NetSend: this packet is from node %u.\n", nodeindex));
 						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
 						M_Memcpy(doomcom->data, clientevent.packet->data, clientevent.packet->dataLength);
 						doomcom->datalength = (INT16)clientevent.packet->dataLength;
@@ -880,14 +880,14 @@ static void ENET6_NetFreeNodenum(INT32 numnode)
 	// can't disconnect from self :)
 	if (!numnode || numnode > MAXNETNODES)
 	{
-		DEBFILE(va("node %d can not be freeed\n", numnode));
+		DEBFILE(va("ENET6_NetFreeNodenum: node %d can not be freeed\n", numnode));
 		return;
 	}
 
 	nodeconnected[numnode] = false;
 	if (clientpeer[numnode] != NULL)
 	{
-		DEBFILE(va("Free node %d (%s)\n", numnode, ENET6_GetNodeAddress(numnode)));
+		DEBFILE(va("ENET6_NetFreeNodenum: Free node %d (%s)\n", numnode, ENET6_GetNodeAddress(numnode)));
 		enet_peer_disconnect_now(clientpeer[numnode], PEERDISCONNECTNORMAL);
 	}
 	else
@@ -1360,7 +1360,7 @@ static void ENET6_NetCloseSocket(void)
 	{
 		if (serverhosts[s] != NULL)
 		{
-			DEBFILE(va("Free serverhost %lu\n", s));
+			DEBFILE(va("ENET6_NetCloseSocket: Free serverhost %lu\n", s));
 			enet_host_destroy(serverhosts[s]);
 			serverhostfamily[s] = ENET_ADDRESS_TYPE_ANY;
 			serverhosts[s] = NULL;
@@ -1371,7 +1371,7 @@ static void ENET6_NetCloseSocket(void)
 	{
 		if (clienthosts[s] != NULL)
 		{
-			DEBFILE(va("Free clienthost %lu\n", s));
+			DEBFILE(va("ENET6_NetCloseSocket: Free clienthost %lu\n", s));
 			enet_host_destroy(clienthosts[s]);
 			clienthostfamily[s] = ENET_ADDRESS_TYPE_ANY;
 			clienthosts[s] = NULL;
@@ -1404,7 +1404,7 @@ static SINT8 ENET6_NetMakeNodewPort(const char *address, const char *port)
 	else
 		hostnameIP.port = atoi(port);
 
-	DEBFILE(va("Creating new node: %s@%i\n", address, hostnameIP.port));
+	DEBFILE(va("ENET6_NetMakeNodewPort: Creating new node: %s@%i\n", address, hostnameIP.port));
 
 	enet_address_set_host(&hostnameIP, ENET_ADDRESS_TYPE_ANY, address);
 	NOOP
