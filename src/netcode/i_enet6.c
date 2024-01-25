@@ -752,7 +752,7 @@ static ssize_t ENET6_SendToPeer(ENetHost *enet6Host, ENetPeer *enet6Peer, ENetPa
 	enetPacket = enet_packet_create(doomcom->data, doomcom->datalength + 1, ENET_PACKET_FLAG_RELIABLE);
 	DEBFILE(va("Prepared packet of %u btyes to %s.\n", (doomcom->datalength + 1), ENET6_AddrToStr(&enet6Peer->address)));
 	enet_peer_send(enet6Peer, 0, enetPacket);
-	DEBFILE(va("Sent packet of %u btyes.\n", enetPacket->dataLength));
+	DEBFILE(va("Sent packet of %lu btyes.\n", enetPacket->dataLength));
 		NOOP
 	enet_host_flush (enet6Host);
 	return true;
@@ -774,14 +774,14 @@ static void ENET6_NetSend(void)
 		DEBFILE(va("ENET6_NetSend: try sending to BROADCASTADDR.\n"));
 		for (size_t i = 0; i < serverhostes; i++)
 		{
-			DEBFILE(va("ENET6_NetSend: try sending from serverhost %u.\n", i));
+			DEBFILE(va("ENET6_NetSend: try sending from serverhost %lu.\n", i));
 			for (size_t j = 0; j < broadcastaddresses; j++)
 			{
-				DEBFILE(va("ENET6_NetSend: try sending to broadcastpeer %u.\n", j ));
+				DEBFILE(va("ENET6_NetSend: try sending to broadcastpeer %lu.\n", j ));
 				if (serverhostfamily[i] == broadcastpeer[j]->address.type)
 				{
 					ENET6_SendToPeer(serverhosts[i], broadcastpeer[j], serverpacket);
-					DEBFILE(va("ENET6_NetSend: sent to broadcastpeer %u.\n", j ));
+					DEBFILE(va("ENET6_NetSend: sent to broadcastpeer %lu.\n", j ));
 				}
 			}
 		}
@@ -818,7 +818,7 @@ static void ENET6_NetSend(void)
 	{
 		while (enet_host_service(clienthosts[i], &clientevent, 1) != -1)
 		{
-			DEBFILE(va("ENET6_NetSend: clienthosts %u .\n", i ));
+			DEBFILE(va("ENET6_NetSend: clienthosts %lu .\n", i ));
 			switch (clientevent.type)
 			{
 			case ENET_EVENT_TYPE_NONE:
@@ -1360,7 +1360,7 @@ static void ENET6_NetCloseSocket(void)
 	{
 		if (serverhosts[s] != NULL)
 		{
-			DEBFILE(va("Free serverhost %u\n", s));
+			DEBFILE(va("Free serverhost %lu\n", s));
 			enet_host_destroy(serverhosts[s]);
 			serverhostfamily[s] = ENET_ADDRESS_TYPE_ANY;
 			serverhosts[s] = NULL;
@@ -1371,7 +1371,7 @@ static void ENET6_NetCloseSocket(void)
 	{
 		if (clienthosts[s] != NULL)
 		{
-			DEBFILE(va("Free clienthost %u\n", s));
+			DEBFILE(va("Free clienthost %lu\n", s));
 			enet_host_destroy(clienthosts[s]);
 			clienthostfamily[s] = ENET_ADDRESS_TYPE_ANY;
 			clienthosts[s] = NULL;
