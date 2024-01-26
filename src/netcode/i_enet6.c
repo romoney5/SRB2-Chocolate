@@ -191,7 +191,6 @@ static ENetHost *serverhosts[MAXNETNODES+1];
 static size_t serverhostes = 0;
 static ENetAddressType serverhostfamily[MAXNETNODES+1] = {ENET_ADDRESS_TYPE_ANY};
 static ENetPeer *serverpeer[MAXNETNODES+1];
-static ENetEvent serverevent;
 static ENetPacket *serverpacket;
 
 static ENetPeer *broadcastpeer[MAXNETNODES+1];
@@ -206,7 +205,6 @@ static ENetHost *clienthosts[MAXNETNODES+1];
 static size_t clienthostes = 0;
 static ENetAddressType clienthostfamily[MAXNETNODES+1] = {ENET_ADDRESS_TYPE_ANY};
 static ENetPeer *clientpeer[MAXNETNODES+1];
-static ENetEvent clientevent;
 static ENetPacket *clientpacket;
 
 static boolean nodeconnected[MAXNETNODES+1] = {false};
@@ -593,6 +591,7 @@ static boolean ENET6_NetGet(void)
 	int nodeindex;
 	static char strAddress[64];
 	boolean newnode = false;
+	static ENetEvent serverevent;
 	
 	DEBFILE("ENET6_NetGet: run enet_host_service.\n" );
 	for (UINT32 n = 0; n < serverhostes; n++)
@@ -601,7 +600,7 @@ static boolean ENET6_NetGet(void)
 		if (enet_host_service(serverhosts[n], &serverevent, 0) > -1)
 		{
 			DEBFILE(va("ENET6_NetGet: ran serverhost %u .\n", n ));
-			if (clientevent.type != ENET_EVENT_TYPE_NONE)
+			if (serverevent.type != ENET_EVENT_TYPE_NONE)
 			{
 				DEBFILE(va("ENET6_NetGet: got an event on serverhost %u\n", n));
 				break;
@@ -625,11 +624,11 @@ static boolean ENET6_NetGet(void)
 			if (nodeindex > 0)
 			{
 				clientpeer[nodeindex] = serverevent.peer;
-				M_Memcpy(doomcom->data, serverevent.packet->data, serverevent.packet->dataLength);
+				//memcpy(doomcom->data, serverevent.packet->data, serverevent.packet->dataLength);
 				DEBFILE(va("ENET6_NetGet: New node detected: node:%d address:%s\n", nodeindex,
 						ENET6_GetNodeAddress(nodeindex)));
 				doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-				doomcom->datalength = (INT16)serverevent.packet->dataLength;
+				doomcom->datalength = (INT16)0;
 				for (i = 0; i < numbans; i++)
 				{
 					if (ENET6_cmpaddr(&serverevent.peer->address, &banned[i], bannedmask[i]))
@@ -768,6 +767,7 @@ static void ENET6_NetSend(void)
 	//size_t k;
 	int nodeindex;
 	static char strAddress[64];
+	static ENetEvent clientevent;
 	
 	DEBFILE(va("ENET6_NetSend: sending to node %u.\n", (doomcom->remotenode)));
 
@@ -1022,7 +1022,7 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 	NOOP
 #endif
 
-	enet_host_compress_with_range_coder(host);
+	//enet_host_compress_with_range_coder(host);
 	NOOP
 	NOOP
 
@@ -1088,13 +1088,13 @@ static boolean ENET6_Socket(void)
 
 	NOOP
 	clienthosts[clienthostes] = enet_host_create(ENET_ADDRESS_TYPE_IPV4, NULL, MAXNETNODES, 2, 0, 0);
-	enet_host_compress_with_range_coder(clienthosts[clienthostes]);
+	//enet_host_compress_with_range_coder(clienthosts[clienthostes]);
 	clienthostfamily[clienthostes] = ENET_ADDRESS_TYPE_IPV4;
 	clienthostes++;
 	if (b_ipv6)
 	{
 		clienthosts[clienthostes] = enet_host_create(ENET_ADDRESS_TYPE_IPV6, NULL, MAXNETNODES, 2, 0, 0);
-		enet_host_compress_with_range_coder(clienthosts[clienthostes]);
+		//enet_host_compress_with_range_coder(clienthosts[clienthostes]);
 		clienthostfamily[clienthostes] = ENET_ADDRESS_TYPE_IPV6;
 		clienthostes++;
 	}
