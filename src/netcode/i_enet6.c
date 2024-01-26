@@ -597,9 +597,10 @@ static boolean ENET6_NetGet(void)
 	DEBFILE("ENET6_NetGet: Start\n");
 	for (UINT32 n = 0; n < serverhostes; n++)
 	{
-		while (enet_host_service(serverhosts[n], &serverevent, 1) > 0)
+	DEBFILE(va("ENET6_NetGet: about to run enet_host_service on serverhost %u\n", n));
+		if (enet_host_service(serverhosts[n], &serverevent, 1) > 0)
 		{
-			DEBFILE(va("ENET6_NetGet: enet_host_service on serverhost %u\n", n));
+			DEBFILE(va("ENET6_NetGet: ran enet_host_service on serverhost %u\n", n));
 			switch (serverevent.type)
 			{
 			case ENET_EVENT_TYPE_NONE:
@@ -685,7 +686,6 @@ static boolean ENET6_NetGet(void)
 
 // check if we can send (do not go over the buffer)
 
-NOOP
 
 #ifdef SELECTTEST
 static boolean FD_CPY(fd_set *src, fd_set *dst, SOCKET_TYPE *fd, size_t len)
