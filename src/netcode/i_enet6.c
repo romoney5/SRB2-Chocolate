@@ -623,7 +623,7 @@ static boolean ENET6_NetGet(void)
 			nodeindex = getfreenode();
 			if (nodeindex > 0)
 			{
-				clientpeer[nodeindex] = serverevent.peer;
+				serverpeer[nodeindex] = serverevent.peer;
 				//memcpy(doomcom->data, serverevent.packet->data, serverevent.packet->dataLength);
 				DEBFILE(va("ENET6_NetGet: New node detected: node:%d address:%s\n", nodeindex,
 						ENET6_GetNodeAddress(nodeindex)));
