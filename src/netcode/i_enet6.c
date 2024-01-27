@@ -437,7 +437,9 @@ static const char *ENET6_GetNodeAddress(INT32 node)
 		return "self";
 	if (!nodeconnected[node])
 		return NULL;
-	return ENET6_AddrToStr(&clientpeer[node]->address);
+	if (serverhostfamily[node] == ENET_ADDRESS_TYPE_ANY)
+		return NULL;
+	return ENET6_AddrToStr(&serverpeer[node]->address);
 }
 
 static const char *ENET6_GetBanAddress(size_t ban)
@@ -625,8 +627,7 @@ static boolean ENET6_NetGet(void)
 			{
 				serverpeer[nodeindex] = serverevent.peer;
 				//memcpy(doomcom->data, serverevent.packet->data, serverevent.packet->dataLength);
-				DEBFILE(va("ENET6_NetGet: New node detected: node:%d address:%s\n", nodeindex,
-						ENET6_GetNodeAddress(nodeindex)));
+				DEBFILE(va("ENET6_NetGet: New node detected: node:%d.\n", nodeindex ));
 				doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
 				doomcom->datalength = (INT16)0;
 				for (i = 0; i < numbans; i++)
@@ -803,7 +804,7 @@ static void ENET6_NetSend(void)
 		DEBFILE(va("ENET6_NetSend: sending to serverpeer.\n" ));
 		for (size_t i = 0; i < serverhostes; i++)
 		{
-			if (serverhostfamily[i] == clientpeer[doomcom->remotenode]->address.type)
+			if (serverhostfamily[i] == serverpeer[doomcom->remotenode]->address.type)
 			{
 				ENET6_SendToPeer(serverhosts[i], serverpeer[doomcom->remotenode], serverpacket);
 			}
