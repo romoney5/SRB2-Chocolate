@@ -80,7 +80,7 @@ static boolean SDLNet_cmpaddr(IPaddress* a, IPaddress* b)
 	return (a->host == b->host && (b->port == 0 || a->port == b->port));
 }
 
-static boolean SDLNet_CanGet(void)
+static boolean SDLNet_NetCanGet(void)
 {
 	return myset?(SDLNet_CheckSockets(myset,0)  == 1):false;
 }
@@ -141,7 +141,7 @@ static boolean SDLNet_NetGet(void)
 }
 
 #if 0
-static boolean SDLNet_CanSend(void)
+static boolean SDLNet_NetCanSend(void)
 {
 	return true;
 }
@@ -277,7 +277,7 @@ static boolean SDLNet_NetOpenSocket(void)
 	I_NetFreeNodenum = SDLNet_FreeNodenum;
 	I_NetMakeNodewPort = SDLNet_NetMakeNodewPort;
 
-	//I_NetCanSend = SDLNet_CanSend;
+	//I_NetCanSend = SDLNet_NetCanSend;
 
 	// build the socket but close it first
 	SDLNet_CloseSocket();
