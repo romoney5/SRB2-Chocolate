@@ -704,7 +704,7 @@ static boolean FD_CPY(fd_set *src, fd_set *dst, SOCKET_TYPE *fd, size_t len)
 	return testset;
 }
 
-static boolean SOCK_CanSend(void)
+static boolean SOCK_NetCanSend(void)
 {
 	struct timeval timeval_for_select = {0, 0};
 	fd_set tset;
@@ -718,7 +718,7 @@ static boolean SOCK_CanSend(void)
 	return false;
 }
 
-static boolean SOCK_CanGet(void)
+static boolean SOCK_NetCanGet(void)
 {
 	struct timeval timeval_for_select = {0, 0};
 	fd_set tset;
@@ -1479,8 +1479,8 @@ static boolean SOCK_NetOpenSocket(void)
 
 #ifdef SELECTTEST
 	// seem like not work with libsocket : (
-	I_NetCanSend = SOCK_CanSend;
-	I_NetCanGet = SOCK_CanGet;
+	I_NetCanSend = SOCK_NetCanSend;
+	I_NetCanGet = SOCK_NetCanGet;
 #endif
 
 	// build the socket but close it first
