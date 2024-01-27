@@ -672,11 +672,14 @@ static boolean ENET6_NetGet(void)
 			strAddress));
 		for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 		{
-			if (serverevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID)
+			if (serverpeer[nodeindex] != NULL)
 			{
-				DEBFILE(va("ENET6_NetGet: node %u disconnected.\n", nodeindex));
-				nodeconnected[nodeindex] = false;
-				break;
+				if (serverevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID)
+				{
+					DEBFILE(va("ENET6_NetGet: node %u disconnected.\n", nodeindex));
+					nodeconnected[nodeindex] = false;
+					break;
+				}
 			}
 		}
 		enet_packet_destroy(serverevent.packet);
@@ -707,7 +710,7 @@ static boolean FD_CPY(ENetSocketSet *src, ENetSocketSet *dst, ENetHost *fd[MAXNE
 	return testset;
 }
 
-static boolean ENET6_CanSend(void)
+static boolean ENET6_NetCanSend(void)
 {
 	enet_uint32 timeval_for_select = 0;
 	ENetSocketSet tset;
@@ -721,7 +724,7 @@ static boolean ENET6_CanSend(void)
 	return false;
 }
 
-static boolean ENET6_CanGet(void)
+static boolean ENET6_NetCanGet(void)
 {
 	enet_uint32 timeval_for_select = 0;
 	ENetSocketSet tset;
@@ -854,13 +857,16 @@ static void ENET6_NetSend(void)
 				strAddress));
 		for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 		{
-			if (clientevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
+			if (clientpeer[nodeindex] != NULL)
 			{
-				DEBFILE(va("ENET6_NetSend: this packet is from node %u.\n", nodeindex));
-				doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-				M_Memcpy(doomcom->data, clientevent.packet->data, clientevent.packet->dataLength);
-				doomcom->datalength = (INT16)clientevent.packet->dataLength;
-				clientpeer[nodeindex] = clientevent.peer;
+				if (clientevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
+				{
+						DEBFILE(va("ENET6_NetSend: this packet is from node %u.\n", nodeindex));
+						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
+						M_Memcpy(doomcom->data, clientevent.packet->data, clientevent.packet->dataLength);
+						doomcom->datalength = (INT16)clientevent.packet->dataLength;
+						clientpeer[nodeindex] = clientevent.peer;
+				}
 			}
 		}
 		enet_packet_destroy(clientevent.packet);
@@ -1487,8 +1493,8 @@ static boolean ENET6_NetOpenSocket(void)
 
 #ifdef SELECTTEST
 	// seem like not work with libsocket : (
-	I_NetCanSend = ENET6_CanSend;
-	I_NetCanGet = ENET6_CanGet;
+	I_NetCanSend = ENET6_NetCanSend;
+	I_NetCanGet = ENET6_NetCanGet;
 #endif
 
 	// build the socket but close it first
