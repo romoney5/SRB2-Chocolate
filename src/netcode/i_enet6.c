@@ -843,17 +843,15 @@ static void ENET6_NetSend(void)
 		break;
 	case ENET_EVENT_TYPE_CONNECT:
 		enet_address_get_host_ip(&(clientevent.peer->address), strAddress, sizeof(strAddress));
-		DEBFILE(va("ENET6_NetSend: A new client connected from %s:%u.\n", 
-				strAddress,
-				clientevent.peer -> address.port));
+		DEBFILE(va("ENET6_NetSend: we connected to %s.\n", 
+				strAddress));
 		enet_packet_destroy(clientevent.packet);
 		break;
 	case ENET_EVENT_TYPE_RECEIVE:
 		enet_address_get_host_ip(&(clientevent.peer->address), strAddress, sizeof(strAddress));
 		// find remote node number
-		DEBFILE(va("ENET6_NetSend: get packet from %s:%u.\n", 
-				strAddress,
-				clientevent.peer -> address.port));
+		DEBFILE(va("ENET6_NetSend: get packet from %s\n", 
+				strAddress));
 		for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 		{
 			if (clientevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
@@ -899,7 +897,7 @@ static void ENET6_NetFreeNodenum(INT32 numnode)
 	if (clientpeer[numnode] != NULL)
 	{
 		DEBFILE(va("ENET6_NetFreeNodenum: Free node %d (%s)\n", numnode, ENET6_GetNodeAddress(numnode)));
-		enet_peer_disconnect_now(clientpeer[numnode], PEERDISCONNECTNORMAL);
+		//enet_peer_disconnect_now(clientpeer[numnode], PEERDISCONNECTNORMAL);
 	}
 	else
 	{
