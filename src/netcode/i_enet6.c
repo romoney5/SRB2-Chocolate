@@ -863,7 +863,7 @@ static void ENET6_NetSend(void)
 				{
 						DEBFILE(va("ENET6_NetSend: this packet is from node %u.\n", nodeindex));
 						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-						M_Memcpy(doomcom->data, clientevent.packet->data, clientevent.packet->dataLength);
+						M_Memcpy(clientevent.packet->data, doomcom->data, clientevent.packet->dataLength);
 						doomcom->datalength = (INT16)clientevent.packet->dataLength;
 						clientpeer[nodeindex] = clientevent.peer;
 				}
