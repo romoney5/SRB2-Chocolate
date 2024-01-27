@@ -157,16 +157,16 @@ typedef union
 #endif
 
 #include "i_addrinfo.h"
-#define SELECTTEST
 #endif
+#define SELECTTEST
 #define DEFAULTPORT "5129"
 
 #define PEERDISCONNECTNORMAL 1
 #define PEERDISCONNECTKICK 2
 #define PEERDISCONNECTBANED 3
 
-#ifdef HAVE_SOCKSA
-#ifdef USE_WINSOCK
+#ifdef HAVE_ENET6A
+#ifdef _WIN32
 	typedef SOCKET SOCKET_TYPE;
 	#define ERRSOCKET (SOCKET_ERROR)
 #else
@@ -688,18 +688,19 @@ static boolean ENET6_NetGet(void)
 
 // check if we can send (do not go over the buffer)
 
+static ENetSocketSet masterset;
 
 #ifdef SELECTTEST
-static boolean FD_CPY(fd_set *src, fd_set *dst, SOCKET_TYPE *fd, size_t len)
+static boolean FD_CPY(ENetSocketSet *src, ENetSocketSet *dst, ENetHost *fd[MAXNETNODES+1], size_t len)
 {
 	boolean testset = false;
 	FD_ZERO(dst);
 	for (size_t i = 0; i < len;i++)
 	{
-		if(fd[i] != (SOCKET_TYPE)ERRSOCKET &&
-		   FD_ISSET(fd[i], src) && !FD_ISSET(fd[i], dst)) // no checking for dups
+		if(fd[i]->socket != (SOCKET_TYPE)ERRSOCKET &&
+		   FD_ISSET(fd[i]->socket, src) && !FD_ISSET(fd[i]->socket, dst)) // no checking for dups
 		{
-			FD_SET(fd[i], dst);
+			FD_SET(fd[i]->socket, dst);
 			testset = true;
 		}
 	}
@@ -708,30 +709,30 @@ static boolean FD_CPY(fd_set *src, fd_set *dst, SOCKET_TYPE *fd, size_t len)
 
 static boolean ENET6_CanSend(void)
 {
-	return true;
-	NOOP
-	NOOP
+	enet_uint32 timeval_for_select = 0;
+	ENetSocketSet tset;
+	int wselect;
 
-	NOOP
-		NOOP
-	NOOP
-	NOOP
-		NOOP
-	NOOP
+	if(!FD_CPY(&masterset, &tset, serverhosts, serverhostes))
+		return false;
+	wselect = enet_socketset_select(254, NULL, &tset, timeval_for_select);
+	if (wselect >= 1)
+		return true;
+	return false;
 }
 
 static boolean ENET6_CanGet(void)
 {
-	return true;
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-		NOOP
-	NOOP
-	NOOP
-		NOOP
-	NOOP
+	enet_uint32 timeval_for_select = 0;
+	ENetSocketSet tset;
+	int rselect;
+
+	if(!FD_CPY(&masterset, &tset, serverhosts, serverhostes))
+		return false;
+	rselect = enet_socketset_select(254, &tset, NULL, timeval_for_select);
+	if (rselect >= 1)
+		return true;
+	return false;
 }
 #endif
 
