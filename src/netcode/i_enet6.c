@@ -652,14 +652,17 @@ static boolean ENET6_NetGet(void)
 				strAddress));
 		for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 		{
-			if (serverevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID)
+			if (serverpeer[nodeindex] != NULL)
 			{
-				DEBFILE(va("ENET6_NetGet: this packet is from %u.\n", nodeindex));
-				doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-				M_Memcpy(doomcom->data, serverevent.packet->data, serverevent.packet->dataLength);
-				doomcom->datalength = (INT16)serverevent.packet->dataLength;
-				serverpeer[nodeindex] = serverevent.peer;
-				break;
+				if (serverevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID)
+				{
+					DEBFILE(va("ENET6_NetGet: this packet is from %u.\n", nodeindex));
+					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
+					M_Memcpy(doomcom->data, serverevent.packet->data, serverevent.packet->dataLength);
+					doomcom->datalength = (INT16)serverevent.packet->dataLength;
+					serverpeer[nodeindex] = serverevent.peer;
+					break;
+				}
 			}
 		}
 		enet_packet_destroy(serverevent.packet);
@@ -879,10 +882,13 @@ static void ENET6_NetSend(void)
 			strAddress));
 		for (nodeindex = 1; nodeindex <= MAXNETNODES; nodeindex++) //include LAN
 		{
-			if (nodeconnected[nodeindex] && clientpeer[nodeindex] != NULL && clientevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
+			if (clientpeer[nodeindex] != NULL)
 			{
-				DEBFILE(va("ENET6_NetSend: node %u disconnected.\n", nodeindex));
-				nodeconnected[nodeindex] = false;
+				if (nodeconnected[nodeindex] && clientevent.peer->incomingPeerID == clientpeer[nodeindex]->incomingPeerID)
+				{
+					DEBFILE(va("ENET6_NetSend: node %u disconnected.\n", nodeindex));
+					nodeconnected[nodeindex] = false;
+				}
 			}
 		}
 		enet_packet_destroy(clientevent.packet);
