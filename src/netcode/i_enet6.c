@@ -656,7 +656,7 @@ static boolean ENET6_NetGet(void)
 			{
 				DEBFILE(va("ENET6_NetGet: this packet is from %u.\n", nodeindex));
 				doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-				M_Memcpy(doomcom->data, serverevent.packet->data, serverevent.packet->dataLength);
+				M_Memcpy(serverevent.packet->data, doomcom->data, serverevent.packet->dataLength);
 				doomcom->datalength = (INT16)serverevent.packet->dataLength;
 				clientpeer[nodeindex] = serverevent.peer;
 				break;
@@ -863,7 +863,7 @@ static void ENET6_NetSend(void)
 				{
 						DEBFILE(va("ENET6_NetSend: this packet is from node %u.\n", nodeindex));
 						doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
-						M_Memcpy(clientevent.packet->data, doomcom->data, clientevent.packet->dataLength);
+						M_Memcpy(doomcom->data, clientevent.packet->data, clientevent.packet->dataLength);
 						doomcom->datalength = (INT16)clientevent.packet->dataLength;
 						clientpeer[nodeindex] = clientevent.peer;
 				}
