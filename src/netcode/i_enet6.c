@@ -590,6 +590,7 @@ static boolean ENET6_NetGet(void)
 	static char strAddress[64];
 	boolean newnode = false;
 	static ENetEvent tevent;
+	static UINT32 localserverhostindex = 0;
 
 
 	DEBFILE("ENET6_NetGet: run enet_host_service.\n" );
@@ -602,6 +603,7 @@ static boolean ENET6_NetGet(void)
 			if (tevent.type != ENET_EVENT_TYPE_NONE)
 			{
 				DEBFILE(va("ENET6_NetGet: got an event on serverhost %u\n", n));
+				localserverhostindex = n;
 				break;
 			}
 		}
@@ -610,7 +612,7 @@ static boolean ENET6_NetGet(void)
 	switch (tevent.type)
 	{
 	case ENET_EVENT_TYPE_NONE:
-		DEBFILE("ENET6_NetGet: ENET_EVENT_TYPE_NONE\n");
+		//DEBFILE("ENET6_NetGet: ENET_EVENT_TYPE_NONE\n");
 		doomcom->remotenode = -1; // no packet
 		enet_packet_destroy(tevent.packet);
 		break;
@@ -675,10 +677,18 @@ static boolean ENET6_NetGet(void)
 		{
 			if (serverpeer[nodeindex] != NULL)
 			{
-				if (tevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID)
+				if (tevent.peer->incomingPeerID != 0 && tevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID && tevent.peer->outgoingPeerID == serverpeer[nodeindex]->outgoingPeerID)
 				{
 					DEBFILE(va("ENET6_NetGet: node %u disconnected.\n", nodeindex));
 					nodeconnected[nodeindex] = false;
+					break;
+				}
+			}
+			if (broadcastpeer[nodeindex] != NULL)
+			{
+				if (tevent.peer->incomingPeerID == 0 && tevent.peer->incomingPeerID == broadcastpeer[nodeindex]->incomingPeerID && tevent.peer->outgoingPeerID == broadcastpeer[nodeindex]->outgoingPeerID)
+				{
+					broadcastpeer[nodeindex] = enet_host_connect (serverhosts[localserverhostindex], &(tevent.peer->address), 1, 0); 
 					break;
 				}
 			}
@@ -1008,11 +1018,11 @@ static boolean ENET6_Socket(void)
 	}
 	serverhostes = 0;
 	s = 0;
+	enet_address_build_any(&BindAddressv4, ENET_ADDRESS_TYPE_IPV4);
+	enet_address_build_any(&BindAddressv6, ENET_ADDRESS_TYPE_IPV6);
 
 	if (!serverrunning)
 	{
-		enet_address_build_any(&BindAddressv4, ENET_ADDRESS_TYPE_IPV4);
-		enet_address_build_any(&BindAddressv6, ENET_ADDRESS_TYPE_IPV6);
 		BindAddressv4.port = atoi(clientport_name);
 		BindAddressv6.port = atoi(clientport_name);
 		serverhosts[s] = enet_host_create(ENET_ADDRESS_TYPE_IPV4, &BindAddressv4, MAXNETNODES, 2, 0, 0);
@@ -1534,8 +1544,8 @@ boolean I_InitENet6Network(void)
 		servernode = 0;
 		// FIXME:
 		// ??? and now ?
-		// server on a big modem ??? 4*isdn
-		net_bandwidth = 16000;
+		// server on a big modem ??? 8*isdn
+		net_bandwidth = 32000;
 		hardware_MAXPACKETLENGTH = INETPACKETLENGTH;
 
 		ret = true;
