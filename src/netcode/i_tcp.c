@@ -973,10 +973,6 @@ static SOCKET_TYPE UDP_Bind(int family, struct sockaddr *addr, socklen_t addrlen
 	}
 #endif
 
-	NOOP
-	NOOP
-	NOOP
-	NOOP
 	if (bind(s, addr, addrlen) == ERRSOCKET)
 	{
 		close(s);
