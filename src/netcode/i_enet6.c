@@ -157,8 +157,8 @@ typedef union
 #endif
 
 #include "i_addrinfo.h"
-#endif
 #define SELECTTEST
+#endif
 #define DEFAULTPORT "5129"
 
 #define PEERDISCONNECTNORMAL 1
@@ -654,7 +654,7 @@ static boolean ENET6_NetGet(void)
 		{
 			if (serverpeer[nodeindex] != NULL)
 			{
-				if (tevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID)
+				if (tevent.peer->incomingPeerID != 0 && tevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID && tevent.peer->outgoingPeerID == serverpeer[nodeindex]->outgoingPeerID)
 				{
 					DEBFILE(va("ENET6_NetGet: this packet is from %u.\n", nodeindex));
 					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
@@ -702,9 +702,9 @@ static boolean ENET6_NetGet(void)
 
 // check if we can send (do not go over the buffer)
 
+#ifdef SELECTTEST
 static ENetSocketSet masterset;
 
-#ifdef SELECTTEST
 static boolean FD_CPY(ENetSocketSet *src, ENetSocketSet *dst, ENetHost *fd[MAXNETNODES+1], size_t len)
 {
 	boolean testset = false;
@@ -861,7 +861,7 @@ static void ENET6_NetFreeNodenum(INT32 numnode)
 // allocate a host
 static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 {
-	ENetHost *host;
+	ENetHost *host = enet_host_create(family, &addr, 32, 1, 0, 0);
 	NOOP
 	NOOP
 #ifdef FIONBIO
@@ -870,8 +870,8 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 	NOOP
 	NOOP
 
-	NOOP
-		NOOP
+	if (host == NULL)
+		return host;
 #ifdef USE_WINSOCK
 	NOOP // Alam_GBC: disable the new UDP connection reset behavior for Win2k and up
 #ifdef USE_WINSOCK2
@@ -889,47 +889,43 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 	if (family != ENET_ADDRESS_TYPE_ANY && addr.port != 0)
 		I_OutputMsg("Binding to %s\n", ENET6_AddrToStr(&addr));
 
-	NOOP
-	NOOP
-		NOOP
-		NOOP
+	if (family == ENET_ADDRESS_TYPE_IPV4)
+	{
+		if (enet_address_is_any(&addr))
+		{
 			NOOP
 			NOOP
-			NOOP
-		NOOP
+			enet_socket_set_option (host->socket, ENET_SOCKOPT_REUSEADDR, 1);
+		}
 		// make it broadcastable
 		NOOP
 		NOOP
-		NOOP
-		NOOP
-			NOOP
-		NOOP
-	NOOP
+		if (enet_socket_set_option (host->socket, ENET_SOCKOPT_BROADCAST, 1))
+		{
+			CONS_Alert(CONS_WARNING, M_GetText("Could not get broadcast rights\n")); // I do not care anymore
+		}
+	}
 #ifdef HAVE_IPV6
-	NOOP
-	NOOP
-		NOOP //IN6_ARE_ADDR_EQUAL
-		NOOP
+	if (family == ENET_ADDRESS_TYPE_IPV6)
+	{
+		if (enet_address_is_any(&addr)) //IN6_ARE_ADDR_EQUAL
+		{
 			NOOP
 			NOOP
-			NOOP
-		NOOP
-#ifdef IPV6_V6ONLY
+			enet_socket_set_option (host->socket, ENET_SOCKOPT_REUSEADDR, 1);
+		}
+NOOP
 		// make it IPv6 ony
 		NOOP
 		NOOP
-		NOOP
-		NOOP
-			NOOP // I do not care anymore
-		NOOP
-#endif
-	NOOP
+		if (enet_socket_set_option (host->socket, ENET_SOCKOPT_IPV6ONLY, 1))
+		{
+			CONS_Alert(CONS_WARNING, M_GetText("Could not limit IPv6 bind\n")); // I do not care anymore
+		}
+NOOP
+	}
 #endif
 
-		host = enet_host_create(family, &addr, 32, 1, 0, 0);
-		NOOP
-		NOOP
-		NOOP
 	if (host == NULL)
 	{
 		NOOP
@@ -937,22 +933,22 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 		return host;
 	}
 
-#ifdef HAVE_IPV6
-	NOOP
-	NOOP
+#ifdef HAVE_ENET6_MULTICAST // This doesn't exist yet
+	if (family == ENET_ADDRESS_TYPE_IPV6)
+	{
 		// we need to set all of this *after* binding to an address!
-		NOOP //IN6_ARE_ADDR_EQUAL
-		NOOP
-			NOOP
+		if (enet_address_is_any(&addr)) //IN6_ARE_ADDR_EQUAL
+		{
+			ENetAddress maddr;
 
+			enet_address_set_host(&maddr, ENET_ADDRESS_TYPE_IPV6, IPV6_MULTICAST_ADDRESS);
 			NOOP
-			NOOP
-			NOOP
-			NOOP
-				NOOP
-			NOOP
-		NOOP
-	NOOP
+			if (enet_socket_set_option_addr (host->socket, ENET_SOCKOPT_IPV6_JOIN_GROUP, maddr) != 0)
+			{
+				CONS_Alert(CONS_WARNING, M_GetText("Could not register multicast address\n"));
+			}
+		}
+	}
 #endif
 
 #ifdef FIONBIO
