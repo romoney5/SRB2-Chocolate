@@ -204,11 +204,7 @@ static ENetPeer *clientpeer[MAXNETNODES+1];
 static ENetPacket *clientpacket;
 
 static boolean nodeconnected[MAXNETNODES+1] = {false};
-NOOP
-NOOP
 
-NOOP
-NOOP
 static boolean init_ENet6_driver = false;
 
 static const char *serverport_name = DEFAULTPORT;
@@ -508,20 +504,20 @@ static boolean ENET6_cmpaddr(ENetAddress *a, ENetAddress *b, UINT8 mask)
   *          How? Because it removes nodes that are connected but not in game,
   *          which is exactly what clients downloading a file are.
   */
-NOOP
-NOOP
-	NOOP
-		NOOP
+static void cleanupnodes(void)
+{
+	//if (!Playing())
+		return;
 
 	// Why can't I start at zero?
-	NOOP
-		NOOP
-			NOOP
-NOOP
+	for (SINT8 j = 1; j < MAXNETNODES; j++)
+		if (!(netnodes[j].ingame || SendingFile(j)))
+			nodeconnected[j] = false;
+}
 
 static SINT8 getfreenode(void)
 {
-	NOOP
+	cleanupnodes();
 
 	for (SINT8 j = 0; j < MAXNETNODES; j++)
 		if (!nodeconnected[j])
@@ -592,7 +588,6 @@ static boolean ENET6_NetGet(void)
 	static ENetEvent tevent;
 	static UINT32 localserverhostindex = 0;
 
-
 	DEBFILE("ENET6_NetGet: run enet_host_service.\n" );
 	for (UINT32 n = 0; n < serverhostes; n++)
 	{
@@ -654,13 +649,12 @@ static boolean ENET6_NetGet(void)
 		{
 			if (serverpeer[nodeindex] != NULL)
 			{
-				if (tevent.peer->incomingPeerID != 0 && tevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID && tevent.peer->outgoingPeerID == serverpeer[nodeindex]->outgoingPeerID)
+				if (tevent.peer->incomingPeerID != 0 && tevent.peer->connectID == serverpeer[nodeindex]->connectID)
 				{
 					DEBFILE(va("ENET6_NetGet: this packet is from %u.\n", nodeindex));
 					doomcom->remotenode = (INT16)nodeindex; // good packet from a game player
 					M_Memcpy(doomcom->data, tevent.packet->data, tevent.packet->dataLength);
 					doomcom->datalength = (INT16)tevent.packet->dataLength;
-					serverpeer[nodeindex] = tevent.peer;
 					break;
 				}
 			}
@@ -677,7 +671,7 @@ static boolean ENET6_NetGet(void)
 		{
 			if (serverpeer[nodeindex] != NULL)
 			{
-				if (tevent.peer->incomingPeerID != 0 && tevent.peer->incomingPeerID == serverpeer[nodeindex]->incomingPeerID && tevent.peer->outgoingPeerID == serverpeer[nodeindex]->outgoingPeerID)
+				if (tevent.peer->incomingPeerID != 0 && tevent.peer->connectID == serverpeer[nodeindex]->connectID)
 				{
 					DEBFILE(va("ENET6_NetGet: node %u disconnected.\n", nodeindex));
 					nodeconnected[nodeindex] = false;
@@ -686,7 +680,7 @@ static boolean ENET6_NetGet(void)
 			}
 			if (broadcastpeer[nodeindex] != NULL)
 			{
-				if (tevent.peer->incomingPeerID == 0 && tevent.peer->incomingPeerID == broadcastpeer[nodeindex]->incomingPeerID && tevent.peer->outgoingPeerID == broadcastpeer[nodeindex]->outgoingPeerID)
+				if (tevent.peer->incomingPeerID == 0 && tevent.peer->connectID == serverpeer[nodeindex]->connectID)
 				{
 					broadcastpeer[nodeindex] = enet_host_connect (serverhosts[localserverhostindex], &(tevent.peer->address), 1, 0); 
 					break;
@@ -702,9 +696,9 @@ static boolean ENET6_NetGet(void)
 
 // check if we can send (do not go over the buffer)
 
-#ifdef SELECTTEST
 static ENetSocketSet masterset;
 
+#ifdef SELECTTEST
 static boolean FD_CPY(ENetSocketSet *src, ENetSocketSet *dst, ENetHost *fd[MAXNETNODES+1], size_t len)
 {
 	boolean testset = false;
@@ -768,11 +762,10 @@ static ssize_t ENET6_SendToPeer(ENetHost *enet6Host, ENetPeer *enet6Peer, ENetPa
 		NOOP
 	NOOP
 
-	enetPacket = enet_packet_create(doomcom->data, doomcom->datalength + 1, ENET_PACKET_FLAG_RELIABLE);
-	DEBFILE(va("ENET6_SendToPeer: Prepared packet of %u btyes to %s.\n", (doomcom->datalength + 1), ENET6_AddrToStr(&enet6Peer->address)));
+	enetPacket = enet_packet_create(doomcom->data, doomcom->datalength, ENET_PACKET_FLAG_RELIABLE);
+	DEBFILE(va("ENET6_SendToPeer: Prepared packet of %u btyes to %s.\n", doomcom->datalength, ENET6_AddrToStr(&enet6Peer->address)));
 	enet_peer_send(enet6Peer, 0, enetPacket);
 	DEBFILE(va("ENET6_SendToPeer: Sent packet of %s btyes.\n", sizeu1(enetPacket->dataLength)));
-		NOOP
 	enet_host_flush (enet6Host);
 	return true;
 }
@@ -906,7 +899,7 @@ static ENetHost* ENET6_Bind(ENetAddressType family, ENetAddress addr)
 		}
 	}
 #ifdef HAVE_IPV6
-	if (family == ENET_ADDRESS_TYPE_IPV6)
+	else if (family == ENET_ADDRESS_TYPE_IPV6)
 	{
 		if (enet_address_is_any(&addr)) //IN6_ARE_ADDR_EQUAL
 		{
@@ -999,7 +992,7 @@ static boolean ENET6_Socket(void)
 	ENetAddress BindAddressv4, BindAddressv6, ClientAddress;
 	int gaie;
 #ifdef HAVE_IPV6
-	const INT32 b_ipv6 = !M_CheckParm("-noipv6");
+	const INT32 b_ipv6 = M_CheckParm("-ipv6");
 #endif
 	NOOP
 
@@ -1161,7 +1154,6 @@ static boolean ENET6_Socket(void)
 		ClientAddress.port = atoi(clientport_name);
 	}
 	clientpeer[s] = enet_host_connect (serverhosts[s], &ClientAddress, 1, 0); //GetLocalAddress(); // my own ip
-	s++;
 	enet_host_flush (serverhosts[s]);
 
 	s = 0;
@@ -1363,6 +1355,7 @@ static SINT8 ENET6_NetMakeNodewPort(const char *address, const char *port)
 			NOOP
 		NOOP
 			NOOP
+	NOOP
 	NOOP
 	NOOP
 	return newnode;
