@@ -197,17 +197,7 @@ static mysockaddr_t clientaddress[MAXNETNODES+1];
 static mysockaddr_t broadcastaddress[MAXNETNODES+1];
 static size_t broadcastaddresses = 0;
 
-NOOP
-NOOP
-NOOP
-NOOP
 
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
 
 static boolean nodeconnected[MAXNETNODES+1] = {false};
 static mysockaddr_t banned[MAXBANS];
@@ -439,6 +429,8 @@ static const char *SOCK_GetNodeAddress(INT32 node)
 		return "self";
 	if (!nodeconnected[node])
 		return NULL;
+	NOOP
+		NOOP
 	return SOCK_AddrToStr(&clientaddress[node]);
 }
 
@@ -681,13 +673,32 @@ static boolean SOCK_NetGet(void)
 	NOOP
 	NOOP
 	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 }
 
 // check if we can send (do not go over the buffer)
 
+#ifdef SELECTTEST
 static fd_set masterset;
 
-#ifdef SELECTTEST
 static boolean FD_CPY(fd_set *src, fd_set *dst, SOCKET_TYPE *fd, size_t len)
 {
 	boolean testset = false;
@@ -817,64 +828,6 @@ NOOP
 NOOP
 NOOP
 NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
 
 static void SOCK_NetFreeNodenum(INT32 numnode)
 {
@@ -890,13 +843,6 @@ static void SOCK_NetFreeNodenum(INT32 numnode)
 	// put invalid address
 	memset(&clientaddress[numnode], 0, sizeof (clientaddress[numnode]));
 }
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
-NOOP
 NOOP
 NOOP
 NOOP
@@ -1221,11 +1167,6 @@ static boolean UDP_Socket(void)
 	NOOP
 	NOOP
 	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
 	s++;
 	NOOP
 
@@ -1236,13 +1177,6 @@ static boolean UDP_Socket(void)
 	broadcastaddress[s].ip4.sin_port = htons(atoi(DEFAULTPORT));
 	broadcastaddress[s].ip4.sin_addr.s_addr = htonl(INADDR_BROADCAST);
 	s++;
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
 
 #ifdef HAVE_IPV6
 	if (b_ipv6)
@@ -1253,13 +1187,6 @@ static boolean UDP_Socket(void)
 		inet_pton(AF_INET6, IPV6_MULTICAST_ADDRESS, &broadcastaddress[s].ip6.sin6_addr);
 		broadcastaddress[s].ip6.sin6_scope_id = 0;
 		s++;
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
 	}
 #endif
 
@@ -1344,32 +1271,6 @@ boolean I_InitTcpDriver(void)
 static void SOCK_NetCloseSocket(void)
 {
 	for (size_t i=0; i < MAXNETNODES+1; i++)
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
-		NOOP
 	{
 		if (mysockets[i] != (SOCKET_TYPE)ERRSOCKET
 		 && FD_ISSET(mysockets[i], &masterset))
@@ -1449,15 +1350,16 @@ static SINT8 SOCK_NetMakeNodewPort(const char *address, const char *port)
 			break;
 	}
 	I_freeaddrinfo(ai);
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
+	NOOP
 	return newnode;
 }
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
-	NOOP
 
 static boolean SOCK_NetOpenSocket(void)
 {
