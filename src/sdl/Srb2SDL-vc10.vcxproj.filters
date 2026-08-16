@@ -568,6 +568,7 @@
     <ClInclude Include="..\lua_httplib.h">
       <Filter>LUA</Filter>
     </ClInclude>
+    <ClInclude Include="..\discord.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>
   <ItemGroup>
@@ -1132,6 +1133,7 @@
     <ClCompile Include="..\lua_httplib.c">
       <Filter>LUA</Filter>
     </ClCompile>
+    <ClCompile Include="..\discord.c" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\win32\Srb2win.rc" />
