@@ -14618,7 +14618,7 @@ static void M_DrawDiscordRequests(void)
 
 	y -= 18;
 
-	while (curRequest->next != NULL)
+	while (curRequest != NULL && curRequest->next != NULL)
 	{
 		INT32 ySlide = min(slide * 4, maxYSlide);
 
@@ -14635,11 +14635,10 @@ static void M_DrawDiscordRequests(void)
 	{
 		DRPC_RemoveRequest(discordRequestList);
 
-		/*
 		if (discordRequestList == NULL)
 		{
 			// No other requests
-			MPauseMenu[mpause_discordrequests].status = IT_GRAYEDOUT;
+			// MPauseMenu[mpause_discordrequests].status = IT_GRAYEDOUT;
 
 			if (currentMenu->prevMenu)
 			{
@@ -14652,7 +14651,6 @@ static void M_DrawDiscordRequests(void)
 
 			return;
 		}
-		*/
 	}
 }
 #endif
