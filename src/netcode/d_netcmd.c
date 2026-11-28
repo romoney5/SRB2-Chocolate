@@ -184,6 +184,8 @@ static void Command_Togglemodified_f(void);
 static void Command_Archivetest_f(void);
 #endif
 
+static void Command_Runlua_f(void);
+
 // =========================================================================
 //                           CLIENT VARIABLES
 // =========================================================================
@@ -706,6 +708,8 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_flipcam);
 	CV_RegisterVar(&cv_flipcam2);
 	CV_RegisterVar(&cv_movebob);
+
+	COM_AddCommand("runlua", Command_Runlua_f, COM_CLIENT);
 
 	if (dedicated)
 		return;
@@ -1764,6 +1768,16 @@ static void Command_SaveAddons_f(void)
 
     // save as a cfg to be recognized properly in the addons menu
 	strcpy(filename, va("%s%s-%s.cfg", pathname, cv_servername.string, timename));
+
+	// clean up the filename, taken from chat message code in hu_stuff.c
+	char *ptr = filename + strlen(pathname);
+	while (*ptr != '\0')
+	{
+		if (*ptr == '/' || *ptr == '\\' || *ptr == '?')
+			*ptr = ' ';
+
+		ptr++;
+	}
 
 	// open the file (e.g. heystinky-06-20-2026 18-29-49.cfg)
 	file = fopen(filename, "w");
@@ -2869,6 +2883,7 @@ static void Got_Teamchange(UINT8 **cp, INT32 playernum)
 		CONS_Alert(CONS_WARNING, M_GetText("Illegal team change received from player %s\n"), player_names[playernum]);
 		if (server)
 			SendKick(playernum, KICK_MSG_CON_FAIL | KICK_MSG_KEEP_BODY);
+		return;
 	}
 
 	if (NetPacket.packet.verification) // Special marker that the server sent the request
@@ -2968,6 +2983,7 @@ static void Got_Teamchange(UINT8 **cp, INT32 playernum)
 	{
 		CONS_Alert(CONS_WARNING, M_GetText("Illegal team change received from player %s\n"), player_names[playernum]);
 		SendKick(playernum, KICK_MSG_CON_FAIL | KICK_MSG_KEEP_BODY);
+		return;
 	}
 
 	//Safety first!
@@ -3376,7 +3392,7 @@ static void Got_MotD_f(UINT8 **cp, INT32 playernum)
 	INT32 i;
 	boolean kick = false;
 
-	READSTRINGN(*cp, mymotd, sizeof(motd));
+	READSTRINGN(*cp, mymotd, sizeof(motd) - 1);
 
 	// Disallow non-printing characters and semicolons.
 	for (i = 0; mymotd[i] != '\0'; i++)
@@ -5025,6 +5041,20 @@ static void Command_Archivetest_f(void)
 	CONS_Printf("Done. No crash.\n");
 }
 #endif
+
+
+void Command_Runlua_f(void)
+{
+	if (COM_Argc() < 1)
+	{
+		return;
+	}
+
+	boolean success = LUA_LoadString(COM_Argv(1), strlen(COM_Argv(1)), "loaded-lua");
+
+	if (success)
+		LUA_DoFile(false);
+}
 
 /** Makes a change to ::cv_forceskin take effect immediately.
   *

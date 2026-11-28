@@ -329,7 +329,7 @@ static void D_Display(void)
 	// 4. The frame is ready to be drawn!
 
 	// Check for change of renderer or screen size (video mode)
-	if ((setrenderneeded || setmodeneeded) && !wipe)
+	if (vid.change.set && !wipe)
 		SCR_SetMode(); // change video mode
 
 	// Recalc the screen
@@ -513,16 +513,16 @@ static void D_Display(void)
 					viewwindowy = vid.height / 2;
 
 #ifdef HWRENDER
-					if (rendermode == render_opengl)
+					if (rendermode != render_soft)
 						HWR_RenderPlayerView(1, &players[secondarydisplayplayer]);
 					else
 #endif
-					if (rendermode != render_none)
-					{
-						topleft = screens[0] + viewwindowy*vid.width + viewwindowx;
+						if (rendermode != render_none)
+						{
+							topleft = screens[0] + viewwindowy * vid.width + viewwindowx;
 
-						R_RenderPlayerView(&players[secondarydisplayplayer]);
-					}
+							R_RenderPlayerView(&players[secondarydisplayplayer]);
+						}
 
 					viewwindowy = 0;
 				}
@@ -1436,6 +1436,9 @@ void D_SRB2Main(void)
 	// Do this up here so that WADs loaded through the command line can use ExecCfg
 	COM_Init();
 
+	CONS_Printf("I_StartupGraphics()...\n");
+	I_StartupGraphics();
+
 	COM_AddCommand("assert", Command_assert, COM_LUA);
 
 	// Add any files specified on the command line with
@@ -1509,9 +1512,6 @@ void D_SRB2Main(void)
 	//---------------------------------------------------- READY SCREEN
 	// we need to check for dedicated before initialization of some subsystems
 
-	CONS_Printf("I_StartupGraphics()...\n");
-	I_StartupGraphics();
-
 #ifdef HWRENDER
 	// Lactozilla: Add every hardware mode CVAR and CCMD.
 	// Has to be done before the configuration file loads,
@@ -1563,7 +1563,7 @@ void D_SRB2Main(void)
 	G_LoadGameData(clientGamedata);
 	M_CopyGameData(serverGamedata, clientGamedata);
 
-	VID_PrepareModeList(); // Regenerate Modelist according to cv_fullscreen
+	allow_fullscreen = true;
 
 	// set user default mode or mode set at cmdline
 	SCR_CheckDefaultMode();

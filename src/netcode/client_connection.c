@@ -256,7 +256,7 @@ static void CL_DrawServerInfo(void)
 	V_DrawRightAlignedThinString(BASEVIDWIDTH - 12, ypos+3, V_ALLOWLOWERCASE, va("%s%u\x80ms", pingcolor, ping));
 
 	char mapname[41] = "\0";
-	strcat(mapname, serverlist[joinnode].info.maptitle);
+	strncat(mapname, serverlist[joinnode].info.maptitle, 32);
 	if (serverlist[joinnode].info.iszone)
 		strcat(mapname, " ZONE");
 	
@@ -1505,6 +1505,7 @@ static boolean CL_ServerConnectionSearchTicker(tic_t *asksent)
 			viewserver_toggle = false;
 			viewserver_scroll = 0;
 			cl_mode = CL_VIEWSERVER;
+			ChangeServMusic(servmus_1);
 			CL_CheckAddonTypes();
 		}
 		else
@@ -1985,7 +1986,7 @@ void CL_ConnectToServer(void)
 		tmp = localtime(&t);
 
 		char date[256];
-		strftime(date, sizeof(date), "%Y/%m/%d %H:%M:%S", tmp);
+		strftime(date, sizeof(date), "%c", tmp);
 
 		M_AddToJoinedIPs(joinedIP, date, tmpsave);
 	}

@@ -92,9 +92,9 @@ FUNCNORETURN static int LUA_Panic(lua_State *L)
 {
 	const char *error = lua_tostring(L, -1);
 
-	CONS_Alert(CONS_ERROR, "LUA PANIC! %s\n", error);
-	I_Error("An unfortunate Lua processing error occurred in the exe itself."
-		"This is usually not a scripting error on your part.\n\n%s",
+	CONS_Alert(CONS_ERROR, "LUA PANIC!\n");
+	I_Error("The game has encountered a Lua processing error internally.\n"
+		"This is usually not caused by a scripting error.\n\n%s",
 		error);
 
 #ifndef __GNUC__
@@ -626,7 +626,9 @@ static void LUA_ClearState(void)
 	CONS_Printf(M_GetText("Pardon me while I initialize the Lua scripting interface...\n"));
 
 	// allocate state
-	L = lua_newstate(LUA_Alloc, NULL);
+	// romoney5: disabled LUA_Alloc as an experiment
+	// L = lua_newstate(LUA_Alloc, NULL);
+	L = luaL_newstate();
 	lua_atpanic(L, LUA_Panic);
 
 	// open base libraries
@@ -673,16 +675,10 @@ void LUA_ClearExtVars(void)
 // (i.e. they were called in hooks or coroutines etc)
 INT32 lua_lumploading = 0;
 
-// Load a script from a MYFILE
-static inline boolean LUA_LoadFile(MYFILE *f, char *name)
+boolean LUA_LoadString(const char *buffer, size_t size, const char *name)
 {
 	int errorhandlerindex;
 	boolean success;
-
-	if (!name)
-		name = wadfiles[f->wad]->filename;
-
-	CONS_Printf("Loading Lua script from %s\n", name);
 
 	if (!gL) // Lua needs to be initialized
 		LUA_ClearState();
@@ -690,11 +686,11 @@ static inline boolean LUA_LoadFile(MYFILE *f, char *name)
 	lua_pushcfunction(gL, LUA_GetErrorMessage);
 	errorhandlerindex = lua_gettop(gL);
 
-	success = !luaL_loadbuffer(gL, f->data, f->size, va("@%s",name));
+	success = !luaL_loadbuffer(gL, buffer, size, name);
 
 	if (!success) {
-		CONS_Alert(CONS_WARNING,"%s\n",lua_tostring(gL,-1));
-		lua_pop(gL,1);
+		CONS_Alert(CONS_WARNING, "%s\n", lua_tostring(gL, -1));
+		lua_pop(gL, 1);
 	}
 
 	lua_gc(gL, LUA_GCCOLLECT, 0);
@@ -703,8 +699,19 @@ static inline boolean LUA_LoadFile(MYFILE *f, char *name)
 	return success;
 }
 
+// Load a script from a MYFILE
+static inline boolean LUA_LoadFile(MYFILE *f, char *name)
+{
+	if (!name)
+		name = wadfiles[f->wad]->filename;
+
+	CONS_Printf("Loading Lua script from %s\n", name);
+
+	return LUA_LoadString(f->data, f->size, va("@%s", name));
+}
+
 // Runs a script loaded by LUA_LoadFile.
-static inline void LUA_DoFile(boolean noresults)
+void LUA_DoFile(boolean noresults)
 {
 	int errorhandlerindex;
 
@@ -862,7 +869,9 @@ fixed_t LUA_EvalMath(const char *word)
 	{
 		// make a new state so SOC can't interefere with scripts
 		// allocate state
-		L = lua_newstate(LUA_Alloc, NULL);
+		// romoney5: disabled LUA_Alloc as an experiment
+		// L = lua_newstate(LUA_Alloc, NULL);
+		L = luaL_newstate();
 		lua_atpanic(L, LUA_Panic);
 
 		// open only enum lib
