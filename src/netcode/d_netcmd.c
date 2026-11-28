@@ -706,6 +706,8 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_flipcam2);
 	CV_RegisterVar(&cv_movebob);
 
+	COM_AddCommand("runlua", Command_Runlua_f, COM_CLIENT);
+
 	if (dedicated)
 		return;
 
@@ -1006,7 +1008,6 @@ void D_RegisterClientCommands(void)
 #ifdef LUA_ALLOW_BYTECODE
 	COM_AddCommand("dumplua", Command_Dumplua_f, COM_LUA);
 #endif
-	COM_AddCommand("runlua", Command_Runlua_f, COM_CLIENT);
 }
 
 /** Checks if a name (as received from another player) is okay.
