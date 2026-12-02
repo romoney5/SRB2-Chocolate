@@ -43,7 +43,9 @@ void LUA_ClearExtVars(void);
 #endif
 
 extern INT32 lua_lumploading; // is LUA_LoadLump being called?
-extern INT32 lua_locallyloading; // is this wad file being loaded locally?
+
+boolean LUA_LoadString(const char *buffer, size_t size, const char *name);
+void LUA_DoFile(boolean noresults);
 
 int LUA_GetErrorMessage(lua_State *L);
 int LUA_Call(lua_State *L, int nargs, int nresults, int errorhandlerindex);
@@ -173,4 +175,5 @@ void COM_Lua_f(void);
 #define INLEVEL if (! ISINLEVEL)\
 return luaL_error(L, "This can only be used in a level!");
 
+int LUA_HTTPLib(lua_State *L);
 #endif/*LUA_SCRIPT_H*/

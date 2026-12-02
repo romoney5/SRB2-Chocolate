@@ -713,6 +713,7 @@ void D_QuitNetGame(void)
 
 void CL_HandleTimeout(void)
 {
+	timingout = false;
 	LUA_HookBool(false, HOOK(GameQuit));
 	D_QuitNetGame();
 	CL_Reset();
@@ -838,6 +839,7 @@ void SV_StartSinglePlayerServer(void)
 	server = true;
 	netgame = false;
 	multiplayer = false;
+	joinedIP[0] = '\0';	// Make sure to empty this so that we don't save garbage when we start our own game. (because yes we use this for netgames too....)
 	G_SetGametype(GT_COOP);
 
 	// no more tic the game with this settings!
@@ -1744,7 +1746,7 @@ void NetUpdate(void)
 // called one time at init
 void D_ClientServerInit(void)
 {
-	DEBFILE(va("- - -== SRB2 Banpyura v%d.%.2d.%d "VERSIONSTRING" debugfile ==- - -\n",
+	DEBFILE(va("- - -== SRB2 Chocolate v%d.%.2d.%d "VERSIONSTRING" debugfile ==- - -\n",
 		VERSION/100, VERSION%100, SUBVERSION));
 
 	COM_AddCommand("getplayernum", Command_GetPlayerNum, COM_LUA);

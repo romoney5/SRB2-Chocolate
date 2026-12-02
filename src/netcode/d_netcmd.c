@@ -186,6 +186,8 @@ static void Command_Togglemodified_f(void);
 static void Command_Archivetest_f(void);
 #endif
 
+static void Command_Runlua_f(void);
+
 // =========================================================================
 //                           CLIENT VARIABLES
 // =========================================================================
@@ -416,6 +418,8 @@ consvar_t cv_showaddoninfo = CVAR_INIT ("showaddoninfo", "On", CV_SAVE|CV_CLIENT
 static CV_PossibleValue_t cvarinfo_const_t[] = {{0, "Show All"}, {1, "Hide Origin"}, {2, "Hide Flags"}, {3, "Only Show Values"}, {0, NULL}};
 consvar_t cv_cvarinformation = CVAR_INIT ("cvarinfo", "Show All", CV_SAVE|CV_CLIENT, cvarinfo_const_t, NULL);
 
+static consvar_t cv_allowadminaddfile = CVAR_INIT ("allowfilerequests", "Yes", CV_SAVE|CV_CLIENT, CV_OnOff, NULL);
+
 char timedemo_name[256];
 boolean timedemo_csv;
 char timedemo_csv_id[256];
@@ -452,9 +456,11 @@ const char *netxcmdnames[MAXNETXCMD - 1] =
 	"REQADDFOLDER",
 	"SETMOTD",
 	"SUICIDE",
+	"DEMOTED",
 	"LUACMD",
 	"LUAVAR",
-	"LUAFILE"
+	"LUAFILE",
+	"MUTEPLAYER"
 };
 
 // =========================================================================
@@ -554,6 +560,9 @@ void D_RegisterServerCommands(void)
 
 	// for master server connection
 	AddMServCommands();
+
+	// I guess this goes here? - niko
+	CV_RegisterVar(&cv_allowadminaddfile);
 
 	CV_RegisterVar(&cv_glallowshaders);
 
@@ -700,6 +709,8 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_flipcam);
 	CV_RegisterVar(&cv_flipcam2);
 	CV_RegisterVar(&cv_movebob);
+
+	COM_AddCommand("runlua", Command_Runlua_f, COM_CLIENT);
 
 	if (dedicated)
 		return;
@@ -1762,6 +1773,16 @@ static void Command_SaveAddons_f(void)
     // save as a cfg to be recognized properly in the addons menu
 	strcpy(filename, va("%s%s-%s.cfg", pathname, cv_servername.string, timename));
 
+	// clean up the filename, taken from chat message code in hu_stuff.c
+	char *ptr = filename + strlen(pathname);
+	while (*ptr != '\0')
+	{
+		if (*ptr == '/' || *ptr == '\\' || *ptr == '?')
+			*ptr = ' ';
+
+		ptr++;
+	}
+
 	// open the file (e.g. heystinky-06-20-2026 18-29-49.cfg)
 	file = fopen(filename, "w");
 
@@ -2312,8 +2333,8 @@ static void Got_Pause(UINT8 **cp, INT32 playernum)
 	{
 		if (netgame)
 		{
-			if (dedicatedpause)
-				playername = "SERVER";
+			if (dedicatedpause && playernum == serverplayer) 
+				playername = "~SERVER";
 			else
 				playername = player_names[playernum];
 
@@ -2443,7 +2464,10 @@ static void Got_Clearscores(UINT8 **cp, INT32 playernum)
 	for (i = 0; i < MAXPLAYERS; i++)
 		players[i].score = players[i].recordscore = 0;
 
-	CONS_Printf(M_GetText("Scores have been reset by the server.\n"));
+	if (playernum == serverplayer)
+		CONS_Printf(M_GetText("Scores have been reset by the server.\n"));
+	else
+		CONS_Printf(M_GetText("Scores have been reset by %s.\n"), player_names[playernum]);
 }
 
 // Team changing functions
@@ -2869,6 +2893,7 @@ static void Got_Teamchange(UINT8 **cp, INT32 playernum)
 		CONS_Alert(CONS_WARNING, M_GetText("Illegal team change received from player %s\n"), player_names[playernum]);
 		if (server)
 			SendKick(playernum, KICK_MSG_CON_FAIL | KICK_MSG_KEEP_BODY);
+		return;
 	}
 
 	if (NetPacket.packet.verification) // Special marker that the server sent the request
@@ -2968,6 +2993,7 @@ static void Got_Teamchange(UINT8 **cp, INT32 playernum)
 	{
 		CONS_Alert(CONS_WARNING, M_GetText("Illegal team change received from player %s\n"), player_names[playernum]);
 		SendKick(playernum, KICK_MSG_CON_FAIL | KICK_MSG_KEEP_BODY);
+		return;
 	}
 
 	//Safety first!
@@ -3390,7 +3416,7 @@ static void Got_MotD_f(UINT8 **cp, INT32 playernum)
 	INT32 i;
 	boolean kick = false;
 
-	READSTRINGN(*cp, mymotd, sizeof(motd));
+	READSTRINGN(*cp, mymotd, sizeof(motd) - 1);
 
 	// Disallow non-printing characters and semicolons.
 	for (i = 0; mymotd[i] != '\0'; i++)
@@ -3871,8 +3897,13 @@ static void Got_RequestAddfilecmd(UINT8 **cp, INT32 playernum)
 	READSTRINGN(*cp, filename, 240);
 	READMEM(*cp, md5sum, 16);
 
+	CONS_Alert(CONS_NOTICE, M_GetText("Addfile command request received from %s, file %s\n"), player_names[playernum], filename);
+
 	// Only the server processes this message.
 	if (client)
+		return;
+
+	if (server && !cv_allowadminaddfile.value)
 		return;
 
 	// Disallow non-printing characters and semicolons.
@@ -3927,10 +3958,15 @@ static void Got_RequestAddfoldercmd(UINT8 **cp, INT32 playernum)
 
 	READSTRINGN(*cp, path, 240);
 
+	CONS_Alert(CONS_NOTICE, "Addfolder command request received from %s, path %s\n", player_names[playernum], path);
+
 	/// \todo Integrity checks.
 
 	// Only the server processes this message.
 	if (client)
+		return;
+
+	if (server && !cv_allowadminaddfile.value)
 		return;
 
 	// Disallow non-printing characters and semicolons.
@@ -4100,9 +4136,9 @@ static void Command_ListWADS_f(void)
 static void Command_Version_f(void)
 {
 #ifdef DEVELOP
-	CONS_Printf("Sonic Robo Blast 2 Banpyura %s %s %s (%s %s) ", compbranch, comprevision, compnote, compdate, comptime);
+	CONS_Printf("Sonic Robo Blast 2 Chocolate %s %s %s (%s %s) ", compbranch, comprevision, compnote, compdate, comptime);
 #else
-	CONS_Printf("Sonic Robo Blast 2 Banpyura %s (%s %s %s %s) ", VERSIONSTRING, compdate, comptime, comprevision, compbranch);
+	CONS_Printf("Sonic Robo Blast 2 Chocolate %s (%s %s %s %s) ", VERSIONSTRING, compdate, comptime, comprevision, compbranch);
 #endif
 
 	// Base library
@@ -5037,6 +5073,20 @@ static void Command_Archivetest_f(void)
 	CONS_Printf("Done. No crash.\n");
 }
 #endif
+
+
+void Command_Runlua_f(void)
+{
+	if (COM_Argc() < 1)
+	{
+		return;
+	}
+
+	boolean success = LUA_LoadString(COM_Argv(1), strlen(COM_Argv(1)), "loaded-lua");
+
+	if (success)
+		LUA_DoFile(false);
+}
 
 /** Makes a change to ::cv_forceskin take effect immediately.
   *

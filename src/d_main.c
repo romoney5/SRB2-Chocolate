@@ -97,6 +97,7 @@
 #endif
 
 #include "lua_script.h"
+#include "lua_httplib.h"
 
 // Version numbers for netplay :upside_down_face:
 int    VERSION;
@@ -328,7 +329,7 @@ static void D_Display(void)
 	// 4. The frame is ready to be drawn!
 
 	// Check for change of renderer or screen size (video mode)
-	if ((setrenderneeded || setmodeneeded) && !wipe)
+	if (vid.change.set && !wipe)
 		SCR_SetMode(); // change video mode
 
 	// Recalc the screen
@@ -512,16 +513,16 @@ static void D_Display(void)
 					viewwindowy = vid.height / 2;
 
 #ifdef HWRENDER
-					if (rendermode == render_opengl)
+					if (rendermode != render_soft)
 						HWR_RenderPlayerView(1, &players[secondarydisplayplayer]);
 					else
 #endif
-					if (rendermode != render_none)
-					{
-						topleft = screens[0] + viewwindowy*vid.width + viewwindowx;
+						if (rendermode != render_none)
+						{
+							topleft = screens[0] + viewwindowy * vid.width + viewwindowx;
 
-						R_RenderPlayerView(&players[secondarydisplayplayer]);
-					}
+							R_RenderPlayerView(&players[secondarydisplayplayer]);
+						}
 
 					viewwindowy = 0;
 				}
@@ -942,6 +943,7 @@ static void D_RunFrame(void)
 #endif
 
 		LUA_Step();
+		LUA_HTTPProcessCallbacks();
 
 #ifdef HAVE_DISCORDRPC
 		Discord_RunCallbacks();
@@ -1354,6 +1356,9 @@ void D_SRB2Main(void)
 	strcpy(savegamename, SAVEGAMENAME"%u.ssg");
 	strcpy(liveeventbackup, "live"SAVEGAMENAME".bkp"); // intentionally not ending with .ssg
 
+	// Init the joined IP table for quick rejoining of past games.
+	M_InitJoinedIPArray();
+
 	{
 		const char *userhome = D_Home(); //Alam: path to home
 
@@ -1363,46 +1368,56 @@ void D_SRB2Main(void)
 			I_Error("Please set $HOME to your home directory\n");
 #else
 			if (dedicated)
-				snprintf(configfile, sizeof configfile, "d"CONFIGFILENAME);
+			{
+				snprintf(configfile,		sizeof configfile,		"d"CONFIGFILENAME);
+				snprintf(bnpconfigfile,	sizeof bnpconfigfile,	"d"BANPCONFIGFILENAME);
+			}
 			else
-				snprintf(configfile, sizeof configfile, CONFIGFILENAME);
+			{
+				snprintf(configfile,		sizeof configfile, 		CONFIGFILENAME);
+				snprintf(bnpconfigfile,	sizeof bnpconfigfile,	BANPCONFIGFILENAME);
+			}
 #endif
 		}
 		else
 		{
 			// use user specific config file
+			if (M_CheckParm("-workdir") && M_IsNextParm())
+				snprintf(srb2home, sizeof srb2home, "%s", M_GetNextParm());
+			else
 #ifdef DEFAULTDIR
-			snprintf(srb2home, sizeof srb2home, "%s" PATHSEP DEFAULTDIR, userhome);
+				snprintf(srb2home, sizeof srb2home, "%s" PATHSEP DEFAULTDIR, userhome);
+#else // DEFAULTDIR
+				snprintf(srb2home, sizeof srb2home, "%s", userhome);
+#endif // DEFAULTDIR
 			snprintf(downloaddir, sizeof downloaddir, "%s" PATHSEP "DOWNLOAD", srb2home);
 			if (dedicated)
-				snprintf(configfile, sizeof configfile, "%s" PATHSEP "d"CONFIGFILENAME, srb2home);
+			{
+				snprintf(configfile,		sizeof configfile,		"%s" PATHSEP "d"CONFIGFILENAME,		srb2home);
+				snprintf(bnpconfigfile,	sizeof bnpconfigfile,	"%s" PATHSEP "d"BANPCONFIGFILENAME,	srb2home);
+			}
 			else
-				snprintf(configfile, sizeof configfile, "%s" PATHSEP CONFIGFILENAME, srb2home);
+			{
+				snprintf(configfile,		sizeof configfile,		"%s" PATHSEP CONFIGFILENAME,		srb2home);
+				snprintf(bnpconfigfile,	sizeof bnpconfigfile,	"%s" PATHSEP BANPCONFIGFILENAME,	srb2home);
+			}
 
 			// can't use sprintf since there is %u in savegamename
 			strcatbf(savegamename, srb2home, PATHSEP);
 			strcatbf(liveeventbackup, srb2home, PATHSEP);
 
 			snprintf(luafiledir, sizeof luafiledir, "%s" PATHSEP "luafiles", srb2home);
-#else // DEFAULTDIR
-			snprintf(srb2home, sizeof srb2home, "%s", userhome);
-			snprintf(downloaddir, sizeof downloaddir, "%s", userhome);
-			if (dedicated)
-				snprintf(configfile, sizeof configfile, "%s" PATHSEP "d"CONFIGFILENAME, userhome);
-			else
-				snprintf(configfile, sizeof configfile, "%s" PATHSEP CONFIGFILENAME, userhome);
-
-			// can't use sprintf since there is %u in savegamename
-			strcatbf(savegamename, userhome, PATHSEP);
-			strcatbf(liveeventbackup, userhome, PATHSEP);
-
-			snprintf(luafiledir, sizeof luafiledir, "%s" PATHSEP "luafiles", userhome);
-#endif // DEFAULTDIR
 		}
 
 		configfile[sizeof configfile - 1] = '\0';
+		bnpconfigfile[sizeof bnpconfigfile - 1] = '\0';
 	}
 
+	// make sure workdir exists
+	I_mkdir(srb2home, 0755);
+
+	M_LoadJoinedIPs();	// load joined ips
+	
 	// Create addons dir
 	snprintf(addonsdir, sizeof addonsdir, "%s%s%s", srb2home, PATHSEP, "addons");
 	I_mkdir(addonsdir, 0755);
@@ -1429,6 +1444,9 @@ void D_SRB2Main(void)
 
 	// Do this up here so that WADs loaded through the command line can use ExecCfg
 	COM_Init();
+
+	CONS_Printf("I_StartupGraphics()...\n");
+	I_StartupGraphics();
 
 	COM_AddCommand("assert", Command_assert, COM_LUA);
 
@@ -1506,9 +1524,6 @@ void D_SRB2Main(void)
 	//---------------------------------------------------- READY SCREEN
 	// we need to check for dedicated before initialization of some subsystems
 
-	CONS_Printf("I_StartupGraphics()...\n");
-	I_StartupGraphics();
-
 #ifdef HWRENDER
 	// Lactozilla: Add every hardware mode CVAR and CCMD.
 	// Has to be done before the configuration file loads,
@@ -1560,7 +1575,7 @@ void D_SRB2Main(void)
 	G_LoadGameData(clientGamedata);
 	M_CopyGameData(serverGamedata, clientGamedata);
 
-	VID_PrepareModeList(); // Regenerate Modelist according to cv_fullscreen
+	allow_fullscreen = true;
 
 	// set user default mode or mode set at cmdline
 	SCR_CheckDefaultMode();

@@ -12,6 +12,8 @@
 /// \file  m_menu.c
 /// \brief XMOD's extremely revamped menu system.
 
+#include "r_main.h"
+#include "screen.h"
 #ifdef __GNUC__
 #include <unistd.h>
 #endif
@@ -172,7 +174,8 @@ static  INT32   (*setupcontrols)[2];  // pointer to the gamecontrols of the play
 
 // shhh... what am I doing... nooooo!
 static INT32 vidm_testingmode = 0;
-static INT32 vidm_previousmode;
+static INT32 vidm_previouswidth;
+static INT32 vidm_previousheight;
 static INT32 vidm_selected = 0;
 static INT32 vidm_nummodes;
 static INT32 vidm_column_size;
@@ -313,9 +316,13 @@ static void M_StartServer(INT32 choice);
 static void M_ServerOptions(INT32 choice);
 static void M_StartServerMenu(INT32 choice);
 static void M_ConnectMenu(INT32 choice);
+static void M_RejoinMenu(INT32 choice);
 static void M_ConnectMenuModChecks(INT32 choice);
+static void M_RejoinMenuModChecks(INT32 choice);
 static void M_Refresh(INT32 choice);
+static void M_RefreshRejoins(INT32 choice);
 static void M_Connect(INT32 choice);
+static void M_RejoinConnect(INT32 choice);
 static void M_ChooseRoom(INT32 choice);
 menu_t MP_MainDef;
 
@@ -402,6 +409,7 @@ static void M_DrawVideoMode(void);
 static void M_DrawColorMenu(void);
 static void M_DrawScreenshotMenu(void);
 static void M_DrawMonitorToggles(void);
+static void M_DrawRejoinMenu(void);
 static void M_DrawConnectMenu(void);
 static void M_DrawMPMainMenu(void);
 static void M_DrawRoomMenu(void);
@@ -959,13 +967,32 @@ static menuitem_t MP_MainMenu[] =
 {
 	{IT_HEADER, NULL, "Join a game", NULL, 0},
 	{IT_STRING|IT_CALL,       NULL, "Server browser...",     M_ConnectMenuModChecks,          12},
-	{IT_STRING|IT_KEYHANDLER, NULL, "Specify server address:", M_HandleConnectIP,    22},
-	{IT_HEADER, NULL, "Host a game", NULL, 54},
-	{IT_STRING|IT_CALL,       NULL, "Internet/LAN...",       M_StartServerMenu,      66},
-	{IT_STRING|IT_CALL,       NULL, "Splitscreen...",        M_StartSplitServerMenu, 76},
-	{IT_HEADER, NULL, "Player setup", NULL, 94},
-	{IT_STRING|IT_CALL,       NULL, "Player 1...",           M_SetupMultiPlayer,    106},
-	{IT_STRING|IT_CALL,       NULL, "Player 2... ",          M_SetupMultiPlayer2,   116},
+	{IT_STRING|IT_KEYHANDLER, NULL, "Specify server address:", M_HandleConnectIP,    		  22},
+	{IT_STRING|IT_CALL,       NULL, "Rejoin previous servers...",     M_RejoinMenuModChecks,          48},
+	{IT_HEADER, NULL, "Host a game", NULL, 67}, // + 16
+	{IT_STRING|IT_CALL,       NULL, "Internet/LAN...",       M_StartServerMenu,      79},
+	{IT_STRING|IT_CALL,       NULL, "Splitscreen...",        M_StartSplitServerMenu, 89},
+	{IT_HEADER, NULL, "Player setup", NULL, 105},
+	{IT_STRING|IT_CALL,       NULL, "Player 1...",           M_SetupMultiPlayer,    117},
+	{IT_STRING|IT_CALL,       NULL, "Player 2... ",          M_SetupMultiPlayer2,   127},
+};
+
+static menuitem_t MP_RejoinMenu[] =
+{
+	{IT_HEADER, NULL, "Rejoin a server", NULL, 0},
+	{IT_STRING|IT_CALL,       NULL, "Refresh",    M_RefreshRejoins,      12},
+
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          22 + 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          34 + 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          46 + 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          58 + 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          70 + 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          82 + 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          94 + 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          106+ 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          118+ 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          130+ 5},
+	{IT_STRING | IT_SPACE, NULL, "",              M_RejoinConnect,          142+ 5},
 };
 
 static menuitem_t MP_ServerMenu[] =
@@ -1321,69 +1348,72 @@ static menuitem_t OP_Camera2ExtendedOptionsMenu[] =
 enum
 {
 	op_video_resolution = 1,
-#if defined (__unix__) || defined (UNIXCOMMON) || defined (HAVE_SDL)
-	op_video_fullscreen,
-#endif
-	op_video_vsync,
-	op_video_renderer,
+	op_video_renderer = 5,
 };
 
 static menuitem_t OP_VideoOptionsMenu[] =
 {
 	{IT_HEADER, NULL, "Screen", NULL, 0},
-	{IT_STRING | IT_CALL,  NULL, "Set Resolution...",       M_VideoModeMenu,          6},
+	{IT_STRING | IT_CALL, NULL, "Set Resolution...",  M_VideoModeMenu,    6},  // op_video_resolution
+	{IT_STRING | IT_CVAR, NULL, "Fullscreen (F11)",   &cv_fullscreen,     11},
+	{IT_STRING | IT_CVAR, NULL, "Vertical Sync",      &cv_vidwait,        16},
 
-#if defined (__unix__) || defined (UNIXCOMMON) || defined (HAVE_SDL)
-	{IT_STRING|IT_CVAR,      NULL, "Fullscreen (F11)",          &cv_fullscreen,      11},
-#endif
-	{IT_STRING | IT_CVAR, NULL, "Vertical Sync",                &cv_vidwait,         16},
+	{IT_HEADER, NULL, "Renderer", NULL, 25},
 #ifdef HWRENDER
-	{IT_STRING | IT_CVAR, NULL, "Renderer (F10)",               &cv_renderer,        21},
+	{IT_STRING | IT_CVAR, NULL, "Renderer (F10)",    &cv_renderer,        31}, // op_video_renderer
 #else
-	{IT_TRANSTEXT | IT_PAIR, "Renderer", "Software",            &cv_renderer,        21},
+	{IT_TRANSTEXT | IT_PAIR, "Renderer", "Software", &cv_renderer,        31},
+#endif
+	{IT_STRING | IT_CVAR
+	 | IT_CV_FLOATSLIDER, NULL, "Field of view",     &cv_fov,             36},
+	{IT_STRING | IT_CVAR, NULL, "FPS Cap",           &cv_fpscap,          41},
+#ifdef HWRENDER
+	{IT_CALL | IT_STRING, NULL, "OpenGL Options...", M_OpenGLOptionsMenu, 46},
+#else
+	{IT_TRANSTEXT,        NULL, "OpenGL Options...", NULL, 46},
 #endif
 
-	{IT_HEADER, NULL, "Color Profile", NULL, 30},
-	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Brightness", &cv_globalgamma,36},
-	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Saturation", &cv_globalsaturation, 41},
-	{IT_SUBMENU|IT_STRING, NULL, "Advanced Settings...",     &OP_ColorOptionsDef,  46},
+	{IT_HEADER, NULL, "Color Profile", NULL, 55},
+	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Brightness", &cv_globalgamma,      61},
+	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Saturation", &cv_globalsaturation, 66},
+	{IT_SUBMENU|IT_STRING, NULL, "Advanced Settings...",     &OP_ColorOptionsDef,  71},
 
-	{IT_HEADER, NULL, "Heads-Up Display", NULL, 55},
-	{IT_STRING | IT_CVAR, NULL, "Show HUD",                  &cv_showhud,          61},
+	{IT_HEADER, NULL, "Heads-Up Display", NULL, 80},
+	{IT_STRING | IT_CVAR, NULL, "Show HUD",           &cv_showhud,        86},
 	{IT_STRING | IT_CVAR | IT_CV_SLIDER,
-	                      NULL, "HUD Transparency",          &cv_translucenthud,   66},
-	{IT_STRING | IT_CVAR, NULL, "Score/Time/Rings",          &cv_timetic,          71},
-	{IT_STRING | IT_CVAR, NULL, "Show Powerups",             &cv_powerupdisplay,   76},
-	{IT_STRING | IT_CVAR, NULL, "Local ping display",		&cv_showping,			81}, // shows ping next to framerate if we want to.
-	{IT_STRING | IT_CVAR, NULL, "Show player names",         &cv_seenames,         86},
+	                      NULL, "HUD Transparency",          &cv_translucenthud,   91},
+	{IT_STRING | IT_CVAR, NULL, "Score/Time/Rings",          &cv_timetic,          96},
+	{IT_STRING | IT_CVAR, NULL, "Show Powerups",             &cv_powerupdisplay,   101},
+	{IT_STRING | IT_CVAR, NULL, "Local ping display",        &cv_showping,         106}, // shows ping next to framerate if we want to.
+	{IT_STRING | IT_CVAR, NULL, "Show player names",         &cv_seenames,         111},
 
-	{IT_HEADER, NULL, "Console", NULL, 95},
-	{IT_STRING | IT_CVAR, NULL, "Background color",          &cons_backcolor,      101},
-	{IT_STRING | IT_CVAR, NULL, "Text Size",                 &cv_constextsize,    106},
+	{IT_HEADER, NULL, "Console", NULL, 120},
+	{IT_STRING | IT_CVAR, NULL, "Background color",          &cons_backcolor,      126},
+	{IT_STRING | IT_CVAR, NULL, "Text Size",                 &cv_constextsize,    131},
 
-	{IT_HEADER, NULL, "Chat", NULL, 115},
-	{IT_STRING | IT_CVAR, NULL, "Chat Mode",            		 	 &cv_consolechat,  121},
-	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Chat Box Width",    &cv_chatwidth,     126},
-	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Chat Box Height",   &cv_chatheight,    131},
-	{IT_STRING | IT_CVAR, NULL, "Message Fadeout Time",              &cv_chattime,    136},
-	{IT_STRING | IT_CVAR, NULL, "Chat Notifications",           	 &cv_chatnotifications,  141},
-	{IT_STRING | IT_CVAR, NULL, "Spam Protection",           		 &cv_chatspamprotection,  146},
-	{IT_STRING | IT_CVAR, NULL, "Chat background tint",           	 &cv_chatbacktint,  151},
+	{IT_HEADER, NULL, "Chat", NULL, 140},
+	{IT_STRING | IT_CVAR, NULL, "Chat Mode",            		 	 &cv_consolechat,  146},
+	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Chat Box Width",    &cv_chatwidth,     151},
+	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Chat Box Height",   &cv_chatheight,    156},
+	{IT_STRING | IT_CVAR, NULL, "Message Fadeout Time",              &cv_chattime,    161},
+	{IT_STRING | IT_CVAR, NULL, "Chat Notifications",           	 &cv_chatnotifications,  166},
+	{IT_STRING | IT_CVAR, NULL, "Spam Protection",           		 &cv_chatspamprotection,  171},
+	{IT_STRING | IT_CVAR, NULL, "Chat background tint",           	 &cv_chatbacktint,  176},
 
-	{IT_HEADER, NULL, "Level", NULL, 160},
-	{IT_STRING | IT_CVAR, NULL, "Draw Distance",             &cv_drawdist,        166},
-	{IT_STRING | IT_CVAR, NULL, "Weather Draw Dist.",        &cv_drawdist_precip, 171},
-	{IT_STRING | IT_CVAR, NULL, "NiGHTS Hoop Draw Dist.",    &cv_drawdist_nights, 176},
+	{IT_HEADER, NULL, "Level", NULL, 185},
+	{IT_STRING | IT_CVAR, NULL, "Draw Distance",             &cv_drawdist,        191},
+	{IT_STRING | IT_CVAR, NULL, "Weather Draw Dist.",        &cv_drawdist_precip, 196},
+	{IT_STRING | IT_CVAR, NULL, "NiGHTS Hoop Draw Dist.",    &cv_drawdist_nights, 201},
 
-	{IT_HEADER, NULL, "Diagnostic", NULL, 184},
-	{IT_STRING | IT_CVAR, NULL, "Show FPS",                  &cv_ticrate,         190},
-	{IT_STRING | IT_CVAR, NULL, "Clear Before Redraw",       &cv_homremoval,      195},
-	{IT_STRING | IT_CVAR, NULL, "Show \"FOCUS LOST\"",       &cv_showfocuslost,   200},
+	{IT_HEADER, NULL, "Diagnostic", NULL, 210},
+	{IT_STRING | IT_CVAR, NULL, "Show FPS",                  &cv_ticrate,         216},
+	{IT_STRING | IT_CVAR, NULL, "Clear Before Redraw",       &cv_homremoval,      221},
+	{IT_STRING | IT_CVAR, NULL, "Show \"FOCUS LOST\"",       &cv_showfocuslost,   226},
 
 #ifdef HWRENDER
-	{IT_HEADER, NULL, "Renderer", NULL, 208},
-	{IT_CALL | IT_STRING, NULL, "OpenGL Options...",         M_OpenGLOptionsMenu, 214},
-	{IT_STRING | IT_CVAR, NULL, "FPS Cap",                   &cv_fpscap,          219},
+	{IT_HEADER, NULL, "Renderer", NULL, 235},
+	{IT_CALL | IT_STRING, NULL, "OpenGL Options...",         M_OpenGLOptionsMenu, 241},
+	{IT_STRING | IT_CVAR, NULL, "FPS Cap",                   &cv_fpscap,          246},
 #endif
 };
 
@@ -1588,10 +1618,11 @@ static menuitem_t OP_BanpyuraOptionsMenu[] =
 	{IT_STRING | IT_CVAR,		NULL, "Minimum Delay",       		    &cv_mindelay,          93},
 	{IT_STRING | IT_CVAR,		NULL, "Gentlemen's Delay",       	  &cv_gentlemens,          98},
 	{IT_STRING | IT_CVAR, 		NULL, "Show Addon Info",	       &cv_showaddoninfo,		   103},
+	{IT_STRING | IT_CVAR, 		NULL, "Server View Music",	       &cv_servermusic,		   	   108},
 
 #ifdef HWRENDER
-	{IT_HEADER, 				NULL, "Rendering (OpenGL)", 			        NULL,		   113},
-	{IT_STRING|IT_CVAR,         NULL, "Light Dithering",     	   &cv_gllightdither,          119},
+	{IT_HEADER, 				NULL, "Rendering (OpenGL)", 			        NULL,		   118},
+	{IT_STRING|IT_CVAR,         NULL, "Light Dithering",     	   &cv_gllightdither,          124},
 #endif
 };
 
@@ -2125,6 +2156,19 @@ menu_t MP_ConnectDef =
 	&MP_MainDef,
 	MP_ConnectMenu,
 	M_DrawConnectMenu,
+	27,24,
+	0,
+	M_CancelConnect
+};
+
+menu_t MP_RejoinDef =
+{
+	MTREE2(MN_MP_MAIN, MN_MP_SERVER),
+	"M_MULTI",
+	sizeof (MP_RejoinMenu)/sizeof (menuitem_t),
+	&MP_MainDef,
+	MP_RejoinMenu,
+	M_DrawRejoinMenu,
 	27,24,
 	0,
 	M_CancelConnect
@@ -3393,21 +3437,6 @@ boolean M_Responder(event_t *ev)
 					case KEY_HAT1 + 3:
 						ch = KEY_RIGHTARROW;
 						break;
-					//Local Addon Mode
-					case LOCALMODE_KEY:
-						if (!(server || IsPlayerAdmin(consoleplayer)))
-							break;
-
-						if (!addons_localmode) {
-							S_StartSound(NULL, sfx_ding);
-							addons_localmode = true;
-						}
-						else {
-							S_StartSound(NULL, sfx_jshard);
-							addons_localmode = false;
-						}
-
-						break;
 				}
 			}
 		}
@@ -3723,6 +3752,13 @@ boolean M_Responder(event_t *ev)
 				return true;
 			}
 
+			// delete servers from the rejoin menu
+			if (currentMenu == &MP_RejoinDef && itemOn >= 2)
+			{
+				if (M_RemoveJoinedIP(itemOn - 2))
+					S_StartSound(NULL, sfx_shldls);
+			}
+
 			if (routine && ((currentMenu->menuitems[itemOn].status & IT_TYPE) == IT_ARROWS
 				|| (currentMenu->menuitems[itemOn].status & IT_TYPE) == IT_CVAR))
 			{
@@ -3797,7 +3833,7 @@ void M_Drawer(void)
 				V_DrawThinString(vid.dup, vid.height - 17*vid.dup, V_NOSCALESTART|V_TRANSLUCENT|V_ALLOWLOWERCASE, compbranch);
 				V_DrawThinString(vid.dup, vid.height -  9*vid.dup, V_NOSCALESTART|V_TRANSLUCENT|V_ALLOWLOWERCASE, comprevision);
 #else // Regular build
-				V_DrawThinString(vid.dup, vid.height -  9*vid.dup, V_NOSCALESTART|V_40TRANS|V_ALLOWLOWERCASE, "\x81""Banpyura ""\x80"VERSIONSTRING);
+				V_DrawThinString(vid.dup, vid.height -  9*vid.dup, V_NOSCALESTART|V_40TRANS|V_ALLOWLOWERCASE, "\x8D""Chocolate ""\x80"VERSIONSTRING);
 #endif
 			}
 		}
@@ -4071,7 +4107,7 @@ void M_Ticker(void)
 	{
 		// restore the previous video mode
 		if (--vidm_testingmode == 0)
-			setmodeneeded = vidm_previousmode + 1;
+			SCR_ChangeResolution(vidm_previouswidth, vidm_previousheight);
 	}
 
 	if (currentMenu == &OP_ScreenshotOptionsDef)
@@ -6388,13 +6424,10 @@ static void M_StopMessage(INT32 choice)
 static void M_DrawImageDef(void)
 {
 	patch_t *patch = W_CachePatchName(currentMenu->menuitems[itemOn].text, PU_PATCH);
-	if (patch->width <= BASEVIDWIDTH)
-		V_DrawScaledPatch(0,0,0,patch);
-	else
-		V_DrawSmallScaledPatch(0,0,0,patch);
+	V_DrawBackgroundPatch(patch, 0);
 
 	if (currentMenu->numitems > 1)
-		V_DrawString(0,192,V_TRANSLUCENT, va("PAGE %d of %hd", itemOn+1, currentMenu->numitems));
+		V_DrawString(0,192,V_TRANSLUCENT|V_SNAPTOBOTTOM, va("PAGE %d of %hd", itemOn+1, currentMenu->numitems));
 }
 
 // Handles the ImageDefs.  Just a specialized function that
@@ -6981,6 +7014,21 @@ static void M_HandleAddons(INT32 choice)
 				if (refresh)
 					refreshdirmenu |= REFRESHDIR_NORMAL;
 			}
+			break;
+		//Local Addon Mode
+		case LOCALMODE_KEY:
+			if (!(server || IsPlayerAdmin(consoleplayer)))
+				break;
+
+			if (!addons_localmode) {
+				S_StartSound(NULL, sfx_ding);
+				addons_localmode = true;
+			}
+			else {
+				S_StartSound(NULL, sfx_jshard);
+				addons_localmode = false;
+			}
+
 			break;
 
 		case KEY_ESCAPE:
@@ -11333,6 +11381,18 @@ static void M_Connect(INT32 choice)
 	COM_BufAddText(va("connect node %d\n", serverlist[choice-FIRSTSERVERLINE + serverlistpage * SERVERS_PER_PAGE].node));
 }
 
+static void M_RejoinConnect(INT32 choice)
+{
+	// do not call menuexitfunc
+	M_ClearMenus(false);
+
+	UINT8 index = choice - 2;
+	if (!(joinedIPlist[index][0][0]))
+		return;
+
+	COM_BufAddText(va("connect %s\n", joinedIPlist[index][0]));
+}
+
 static void M_Refresh(INT32 choice)
 {
 	(void)choice;
@@ -11352,6 +11412,15 @@ static void M_Refresh(INT32 choice)
 
 	// first page of servers
 	serverlistpage = 0;
+}
+
+static void M_RefreshRejoins(INT32 choice)
+{
+	(void)choice;
+
+	// Clear joinedIPlist
+	M_InitJoinedIPArray();
+	M_LoadJoinedIPs();
 }
 
 static INT32 menuRoomIndex = 0;
@@ -11419,6 +11488,58 @@ static void M_DrawRoomMenu(void)
 		V_DrawCenteredString(BASEVIDWIDTH/2, BASEVIDHEIGHT/2, MENUCAPS, waiting_message);
 		V_DrawCenteredString(BASEVIDWIDTH/2, (BASEVIDHEIGHT/2)+12, MENUCAPS, "Please wait.");
 	}
+}
+
+static void M_DrawRejoinMenu(void)
+{
+	UINT16 i;
+	INT32 x = currentMenu->x;
+	INT32 y = currentMenu->y;
+	UINT8 index;
+	char string_ip[MAX_LOGIP] = "\0";
+	char string_date[MAX_LOGIP] = "\0";
+	char string_name[MAX_LOGIP] = "\0";
+
+	for (i = 2; i < NUMLOGIP + 2; i++)
+		MP_RejoinMenu[i].status = IT_STRING | IT_SPACE;
+
+	// now, iterate through our saved IPs
+	for (index = 0; index < NUMLOGIP; index++)
+	{
+		boolean namepassed = false;
+		INT32 highlight = (itemOn == index + 2 ? MENUCOLOR : 0);
+		y = currentMenu->y + 24 + (index * SERVERLINEHEIGHT);
+
+		if (strlen(joinedIPlist[index][2]) > 0)
+		{
+			strlcpy(string_name, joinedIPlist[index][2], MAX_LOGIP);
+		}
+
+		if (strlen(joinedIPlist[index][1]) > 0)
+		{
+			strlcpy(string_date, joinedIPlist[index][1], MAX_LOGIP);
+		}
+
+		if (strlen(joinedIPlist[index][0]) > 0)
+		{
+			if (strlen(string_name) <= 0)
+				strlcpy(string_name, joinedIPlist[index][0], MAX_LOGIP);
+
+			strlcpy(string_ip, joinedIPlist[index][0], MAX_LOGIP);
+		}
+		else if (!namepassed)
+		{
+			continue;
+		}
+
+		V_DrawString(x, y, MENUCAPS|highlight, string_name);
+		V_DrawSmallString(x, y + 8, MENUCAPS|highlight, string_ip);
+		V_DrawRightAlignedSmallString(BASEVIDWIDTH - x, y + 8, MENUCAPS|highlight, string_date);
+		
+		MP_RejoinMenu[index + 2].status = IT_STRING | IT_CALL;
+	}
+
+	M_DrawGenericMenu();
 }
 
 static void M_DrawConnectMenu(void)
@@ -11695,6 +11816,28 @@ static void M_ConnectMenuModChecks(INT32 choice)
 	}
 
 	M_ConnectMenu(-1);
+}
+
+static void M_RejoinMenu(INT32 choice)
+{
+	(void)choice;
+
+	M_SetupNextMenu(&MP_RejoinDef);
+	itemOn = 1;
+	M_UpdateItemOn();
+	M_RefreshRejoins(0);
+}
+
+static void M_RejoinMenuModChecks(INT32 choice)
+{
+	(void)choice;
+
+	if (modifiedgame)
+	{
+		M_StartMessage(M_GetText("You have add-ons loaded.\nYou won't be able to join netgames!\n\nTo play online, restart the game\nand don't load any addons.\nSRB2 will automatically add\neverything you need when you join.\n\n(Press a key)\n"),M_RejoinMenu,MM_EVENTHANDLER);
+		return;
+	}
+	M_RejoinMenu(-1);
 }
 
 UINT32 roomIds[NUM_LIST_ROOMS];
@@ -12026,15 +12169,15 @@ static void M_DrawMPMainMenu(void)
 
 	// use generic drawer for cursor, items and title
 	M_DrawGenericMenu();
+	
+	V_DrawRightAlignedString(BASEVIDWIDTH-x, y+79,
+		((itemOn == 5) ? MENUCOLOR : 0)|MENUCAPS, va("(2-%d players)", MAXPLAYERS));
 
-	V_DrawRightAlignedString(BASEVIDWIDTH-x, y+66,
-		((itemOn == 4) ? MENUCOLOR : 0)|MENUCAPS, va("(2-%d players)", MAXPLAYERS));
+	V_DrawRightAlignedString(BASEVIDWIDTH-x, y+89,
+		((itemOn == 6) ? MENUCOLOR : 0)|MENUCAPS, "(2 players)");
 
-	V_DrawRightAlignedString(BASEVIDWIDTH-x, y+76,
-		((itemOn == 5) ? MENUCOLOR : 0)|MENUCAPS, "(2 players)");
-
-	V_DrawRightAlignedString(BASEVIDWIDTH-x, y+116,
-		((itemOn == 8) ? MENUCOLOR : 0)|MENUCAPS, "(splitscreen)");
+	V_DrawRightAlignedString(BASEVIDWIDTH-x, y+127,
+		((itemOn == 9) ? MENUCOLOR : 0)|MENUCAPS, "(splitscreen)");
 
 	M_DrawConnectIP();
 }
@@ -13421,9 +13564,9 @@ static void M_DrawJoystick(void)
 
 		if ((setupcontrols_secondaryplayer && (i == compareval2))
 			|| (!setupcontrols_secondaryplayer && (i == compareval)))
-			V_DrawString(OP_JoystickSetDef.x, OP_JoystickSetDef.y+LINEHEIGHT*i-4,V_GREENMAP,joystickInfo[i]);
+			V_DrawString(OP_JoystickSetDef.x, OP_JoystickSetDef.y+LINEHEIGHT*i-4,V_GREENMAP|MENUCAPS,joystickInfo[i]);
 		else
-			V_DrawString(OP_JoystickSetDef.x, OP_JoystickSetDef.y+LINEHEIGHT*i-4,0,joystickInfo[i]);
+			V_DrawString(OP_JoystickSetDef.x, OP_JoystickSetDef.y+LINEHEIGHT*i-4,MENUCAPS,joystickInfo[i]);
 
 		if (i == itemOn)
 		{
@@ -13961,71 +14104,42 @@ static modedesc_t modedescs[MAXMODEDESCS];
 
 static void M_VideoModeMenu(INT32 choice)
 {
-	INT32 i, j, vdup, nummodes, width, height;
-	const char *desc;
-
 	(void)choice;
 
 	memset(modedescs, 0, sizeof(modedescs));
 
-	VID_PrepareModeList(); // FIXME: hack
-
 	vidm_nummodes = 0;
-	vidm_selected = 0;
-	nummodes = VID_NumModes();
+	vidm_selected = -1;
 
-	i = 0;
-
-	for (; i < nummodes && vidm_nummodes < MAXMODEDESCS; i++)
+	for (INT32 i = 0; i < MAXWINMODES && vidm_nummodes < MAXMODEDESCS; i++)
 	{
-		desc = VID_GetModeName(i);
-		if (desc)
+		modedesc_t *desc = &modedescs[vidm_nummodes];
+
+		INT32 width = windowedModes[i][0];
+		INT32 height = windowedModes[i][1];
+
+		desc->width = width;
+		desc->height = height;
+
+		snprintf(desc->desc, sizeof desc->desc, "%dx%d", width, height);
+
+		if (width == vid.width && height == vid.height)
+			vidm_selected = vidm_nummodes;
+
+		vidm_nummodes++;
+	}
+
+	// Find closest resolution in the list that matches the current one
+	if (vidm_selected < 0)
+	{
+		for (INT32 i = 0; i < vidm_nummodes; i++)
 		{
-			vdup = 0;
-
-			// when a resolution exists both under VGA and VESA, keep the
-			// VESA mode, which is always a higher modenum
-			for (j = 0; j < vidm_nummodes; j++)
-			{
-				if (!strcmp(modedescs[j].desc, desc))
-				{
-					// mode(0): 320x200 is always standard VGA, not vesa
-					if (modedescs[j].modenum)
-					{
-						modedescs[j].modenum = i;
-						vdup = 1;
-
-						if (i == vid.modenum)
-							vidm_selected = j;
-					}
-					else
-						vdup = 1;
-
-					break;
-				}
-			}
-
-			if (!vdup)
-			{
-				modedescs[vidm_nummodes].modenum = i;
-				modedescs[vidm_nummodes].desc = desc;
-
-				if (i == vid.modenum)
-					vidm_selected = vidm_nummodes;
-
-				// Pull out the width and height
-				sscanf(desc, "%u%*c%u", &width, &height);
-
-				// Show multiples of 320x200 as green.
-				if (SCR_IsAspectCorrect(width, height))
-					modedescs[vidm_nummodes].goodratio = 1;
-
-				vidm_nummodes++;
-			}
+			if (modedescs[i].width >= vid.width && modedescs[i].height >= vid.height)
+				vidm_selected = i;
 		}
 	}
 
-	vidm_column_size = (vidm_nummodes+2) / 3;
+	vidm_column_size = (vidm_nummodes + 2) / 3;
 
 	M_SetupNextMenu(&OP_VideoModeDef);
 }
@@ -14038,9 +14152,7 @@ static void M_DrawMainVideoMenu(void)
 		INT32 y = currentMenu->y+currentMenu->menuitems[1].alphaKey*2;
 		if (itemOn == 7)
 			y -= 10;
-		V_DrawRightAlignedString(BASEVIDWIDTH - currentMenu->x, y,
-		(SCR_IsAspectCorrect(vid.width, vid.height) ? V_GREENMAP : MENUCOLOR)|MENUCAPS,
-			va("%dx%d", vid.width, vid.height));
+		V_DrawRightAlignedString(BASEVIDWIDTH - currentMenu->x, y, MENUCOLOR|MENUCAPS, va("%dx%d", vid.width, vid.height));
 	}
 }
 
@@ -14061,9 +14173,8 @@ static void M_DrawVideoMode(void)
 	{
 		if (i == vidm_selected)
 			V_DrawString(row, col, MENUCOLOR|MENUCAPS, modedescs[i].desc);
-		// Show multiples of 320x200 as green.
 		else
-			V_DrawString(row, col, ((modedescs[i].goodratio) ? V_GREENMAP : 0)|MENUCAPS, modedescs[i].desc);
+			V_DrawString(row, col, MENUCAPS, modedescs[i].desc);
 
 		col += 8;
 		if ((i % vidm_column_size) == (vidm_column_size-1))
@@ -14078,11 +14189,9 @@ static void M_DrawVideoMode(void)
 		INT32 testtime = (vidm_testingmode/TICRATE) + 1;
 
 		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 116, MENUCAPS,
-			va("Previewing mode %c%dx%d",
-				(SCR_IsAspectCorrect(vid.width, vid.height)) ? 0x83 : 0x80,
-				vid.width, vid.height));
+			va("Previewing resolution %dx%d", vid.width, vid.height));
 		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 138, MENUCAPS,
-			"Press ENTER again to keep this mode");
+			"Press ENTER again to keep this resolution");
 		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 150, MENUCAPS,
 			va("Wait %d second%s", testtime, (testtime > 1) ? "s" : ""));
 		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 158, MENUCAPS,
@@ -14090,28 +14199,24 @@ static void M_DrawVideoMode(void)
 	}
 	else
 	{
-		V_DrawFill(60, OP_VideoModeDef.y + 98, 200, 12, cv_menubgcolor.value);
-		V_DrawFill(60, OP_VideoModeDef.y + 114, 200, 20, cv_menubgcolor.value);
+		INT32 y1 = OP_VideoModeDef.y + 120;
+		INT32 y2 = y1 + 12 + 4;
 
-		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 100, MENUCAPS,
-			va("Current mode is %c%dx%d",
-				(SCR_IsAspectCorrect(vid.width, vid.height)) ? 0x83 : 0x80,
-				vid.width, vid.height));
-		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 116, (cv_fullscreen.value ? 0 : V_TRANSLUCENT)|MENUCAPS,
-			va("Default mode is %c%dx%d",
-				(SCR_IsAspectCorrect(cv_scr_width.value, cv_scr_height.value)) ? 0x83 : (!(VID_GetModeForSize(cv_scr_width.value, cv_scr_height.value)+1) ? 0x85 : 0x80),
+		INT32 width = 256;
+
+		V_DrawFill(BASEVIDWIDTH/2 - (width / 2), y1, width, 12, cv_menubgcolor.value);
+		V_DrawFill(BASEVIDWIDTH/2 - (width / 2), y2, width, 20, cv_menubgcolor.value);
+
+		V_DrawCenteredString(BASEVIDWIDTH/2, y1 + 2, MENUCAPS,
+			va("Current resolution is %dx%d", vid.width, vid.height));
+		V_DrawCenteredString(BASEVIDWIDTH/2, y2 + 2, (cv_fullscreen.value ? 0 : V_TRANSLUCENT)|MENUCAPS,
+			va("Default resolution is %c%dx%d",
+				!SCR_IsValidResolution(cv_scr_width.value, cv_scr_height.value) ? 0x85 : 0x80,
 				cv_scr_width.value, cv_scr_height.value));
-		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 124, (cv_fullscreen.value ? V_TRANSLUCENT : 0)|MENUCAPS,
-			va("Windowed mode is %c%dx%d",
-				(SCR_IsAspectCorrect(cv_scr_width_w.value, cv_scr_height_w.value)) ? 0x83 : (!(VID_GetModeForSize(cv_scr_width_w.value, cv_scr_height_w.value)+1) ? 0x85 : 0x80),
+		V_DrawCenteredString(BASEVIDWIDTH/2, y2 + 2 + 8, (cv_fullscreen.value ? V_TRANSLUCENT : 0)|MENUCAPS,
+			va("Windowed resolution is %c%dx%d",
+				!SCR_IsValidResolution(cv_scr_width_w.value, cv_scr_height_w.value) ? 0x85 : 0x80,
 				cv_scr_width_w.value, cv_scr_height_w.value));
-
-		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 138,
-			V_GREENMAP|MENUCAPS, "Green modes are recommended.");
-		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 146,
-			V_YELLOWMAP|MENUCAPS, "Other modes may have visual errors.");
-		V_DrawCenteredString(BASEVIDWIDTH/2, OP_VideoModeDef.y + 158,
-			V_YELLOWMAP|MENUCAPS, "Larger modes may have performance issues.");
 	}
 
 	// Draw the cursor for the VidMode menu
@@ -14257,7 +14362,7 @@ static void M_HandleVideoMode(INT32 ch)
 	{
 		// change back to the previous mode quickly
 		case KEY_ESCAPE:
-			setmodeneeded = vidm_previousmode + 1;
+			SCR_ChangeResolution(vidm_previouswidth, vidm_previousheight);
 			vidm_testingmode = 0;
 			break;
 
@@ -14299,18 +14404,20 @@ static void M_HandleVideoMode(INT32 ch)
 			break;
 
 		case KEY_ENTER:
-			if (vid.modenum == modedescs[vidm_selected].modenum)
+			if (vid.width == modedescs[vidm_selected].width && vid.height == modedescs[vidm_selected].height)
 			{
 				S_StartSound(NULL, sfx_strpst);
-				SCR_SetDefaultMode();
+				SCR_SetDefaultMode(vid.width, vid.height);
 			}
 			else
 			{
 				S_StartSound(NULL, sfx_menu1);
 				vidm_testingmode = 15*TICRATE;
-				vidm_previousmode = vid.modenum;
-				if (!setmodeneeded) // in case the previous setmode was not finished
-					setmodeneeded = modedescs[vidm_selected].modenum + 1;
+				vidm_previouswidth = vid.width;
+				vidm_previousheight = vid.height;
+
+				if (!vid.change.set) // in case the previous setmode was not finished
+					SCR_ChangeResolution(modedescs[vidm_selected].width, modedescs[vidm_selected].height);
 			}
 			break;
 
@@ -14328,9 +14435,9 @@ static void M_HandleVideoMode(INT32 ch)
 			CV_Set(&cv_scr_width_w, cv_scr_width_w.defaultvalue);
 			CV_Set(&cv_scr_height_w, cv_scr_height_w.defaultvalue);
 			if (cv_fullscreen.value)
-				setmodeneeded = VID_GetModeForSize(cv_scr_width.value, cv_scr_height.value)+1;
+				SCR_ChangeResolution(cv_scr_width.value, cv_scr_height.value);
 			else
-				setmodeneeded = VID_GetModeForSize(cv_scr_width_w.value, cv_scr_height_w.value)+1;
+				SCR_ChangeResolution(cv_scr_width_w.value, cv_scr_height_w.value);
 			break;
 
 		case KEY_F10: // Renderer toggle, also processed inside menus
@@ -14472,7 +14579,7 @@ void M_QuitResponse(INT32 ch)
 		ptime = I_GetTime() + NEWTICRATE*2; // Shortened the quit time, used to be 2 seconds Tails 03-26-2001
 		while (ptime > I_GetTime())
 		{
-			V_DrawScaledPatch(0, 0, 0, W_CachePatchName("GAMEQUIT", PU_PATCH)); // Demo 3 Quit Screen Tails 06-16-2001
+			V_DrawBackgroundPatch(W_CachePatchName("GAMEQUIT", PU_PATCH), 0); // Demo 3 Quit Screen Tails 06-16-2001
 			V_DrawCenteredString(2+(V_StringWidth(QuitScreenMessages[0], V_ALLOWLOWERCASE)/2), 4, V_ALLOWLOWERCASE, QuitScreenMessages[0]);
 			V_DrawCenteredString(160, 166, V_ALLOWLOWERCASE|V_REDMAP, QuitScreenMessages[1]);
 			V_DrawCenteredString(160, 176, V_ALLOWLOWERCASE, QuitScreenMessages[2]);

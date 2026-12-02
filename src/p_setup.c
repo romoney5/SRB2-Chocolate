@@ -7861,7 +7861,7 @@ boolean P_LoadLevel(boolean fromnetsave, boolean reloadinggamestate)
 	I_FinishUpdate(); // page flip or blit buffer
 
 	// Reset the palette
-	if (rendermode != render_none)
+	if (!(rendermode == render_none || reloadinggamestate))
 		V_SetPaletteLump("PLAYPAL");
 
 	// Initialize sector node list.
@@ -8173,6 +8173,10 @@ boolean P_LoadLevel(boolean fromnetsave, boolean reloadinggamestate)
 	if (!WipeStageTitle)
 		return true;
 	if (ranspecialwipe == 2)
+		return true;
+
+	// we don't really need the starting delay
+	if (F_CanSkipWipe() && !modeattacking)
 		return true;
 
 	// If so...
