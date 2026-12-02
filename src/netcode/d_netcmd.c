@@ -1018,6 +1018,7 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_discordstreamer);
 	CV_RegisterVar(&cv_discordasks);
 	CV_RegisterVar(&cv_discordinvites);
+	CV_RegisterVar(&cv_discordicon);
 #endif
 }
 
