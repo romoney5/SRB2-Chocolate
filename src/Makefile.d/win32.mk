@@ -109,11 +109,6 @@ $(eval $(call _set,MINIUPNPC))
 
 ifdef HAVE_DISCORDRPC
 ifdef MINGW64
-	CPPFLAGS+=-I../libs/discord-rpc/win64-dynamic/include
-	LDFLAGS+=-L../libs/discord-rpc/win64-dynamic/lib
-else
-	CPPFLAGS+=-I../libs/discord-rpc/win32-dynamic/include
-	LDFLAGS+=-L../libs/discord-rpc/win32-dynamic/lib
-endif
+	CPPFLAGS+=-I../thirdparty/discord-rpc/include
 	LIBS+=-ldiscord-rpc
 endif
