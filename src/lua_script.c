@@ -86,9 +86,9 @@ FUNCNORETURN static int LUA_Panic(lua_State *L)
 {
 	const char *error = lua_tostring(L, -1);
 
-	CONS_Alert(CONS_ERROR, "LUA PANIC! %s\n", error);
-	I_Error("An unfortunate Lua processing error occurred in the exe itself."
-		"This is usually not a scripting error on your part.\n\n%s",
+	CONS_Alert(CONS_ERROR, "LUA PANIC!\n");
+	I_Error("The game has encountered a Lua processing error internally.\n"
+		"This is usually not caused by a scripting error.\n\n%s",
 		error);
 
 #ifndef __GNUC__
@@ -572,7 +572,8 @@ static void LUA_ClearState(void)
 	// allocate state
 	// romoney5: use luaL_newstate as not only does luajit recommend it (https://luajit.org/install.html)
 	// but it also crashes in lj_mem_realloc when using a custom alloc function
-	L = luaL_newstate(); // lua_newstate(LUA_Alloc, NULL);
+	// L = lua_newstate(LUA_Alloc, NULL);
+	L = luaL_newstate();
 	lua_atpanic(L, LUA_Panic);
 
 	// open base libraries
@@ -813,7 +814,8 @@ fixed_t LUA_EvalMath(const char *word)
 	{
 		// make a new state so SOC can't interefere with scripts
 		// allocate state
-		L = luaL_newstate(); // lua_newstate(LUA_Alloc, NULL);
+		// L = lua_newstate(LUA_Alloc, NULL);
+		L = luaL_newstate();
 		lua_atpanic(L, LUA_Panic);
 
 		// open only enum lib
