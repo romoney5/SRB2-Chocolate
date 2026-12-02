@@ -108,7 +108,6 @@ MINIUPNPC_libs:=-L$(lib)/mingw$(32) -lminiupnpc -lws2_32 -liphlpapi
 $(eval $(call _set,MINIUPNPC))
 
 ifdef HAVE_DISCORDRPC
-ifdef MINGW64
 	CPPFLAGS+=-I../thirdparty/discord-rpc/include
 	LIBS+=-ldiscord-rpc
 endif
