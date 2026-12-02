@@ -172,6 +172,13 @@ include Makefile.d/platform.mk
 include Makefile.d/features.mk
 include Makefile.d/versions.mk
 
+ifdef DEBUGMODE
+makedir:=$(makedir)/debug
+endif
+
+depdir:=$(makedir)/deps
+objdir:=$(makedir)/objs
+
 ifdef HAVE_DISCORDRPC
 LIBS+=-ldiscord-rpc
 CFLAGS+=-DHAVE_DISCORDRPC
@@ -180,13 +187,6 @@ sources+=\
 	$(call List,../thirdparty/discord-rpc/src/Sourcefile)\
 
 endif
-
-ifdef DEBUGMODE
-makedir:=$(makedir)/debug
-endif
-
-depdir:=$(makedir)/deps
-objdir:=$(makedir)/objs
 
 # very sophisticated dependency
 sources+=\
