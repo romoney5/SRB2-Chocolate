@@ -33,7 +33,8 @@
 #include "doomdef.h"
 
 // Feel free to provide your own, if you care enough to create another Discord app for this :P
-#define DISCORD_APPID "1538381472074043474"
+// romoney5: this links to the srb2 chocolate bot
+#define DISCORD_APPID "1576059063442215145"
 
 // length of IP strings
 #define IP_SIZE 16
