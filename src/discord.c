@@ -46,6 +46,10 @@ consvar_t cv_discordasks = CVAR_INIT ("discordasks", "Yes", CV_SAVE|CV_CALL, CV_
 static CV_PossibleValue_t discordinvites_cons_t[] = {{0, "Admins Only"}, {1, "Everyone"}, {0, NULL}};
 consvar_t cv_discordinvites = CVAR_INIT ("discordinvites", "Everyone", CV_SAVE|CV_CALL, discordinvites_cons_t, DRPC_SendDiscordInfo);
 
+// Try it and find out!
+static CV_PossibleValue_t discordicon_cons_t[] = { { 0, "Normal" },{ 1, "Special" },{ 0, NULL } };
+consvar_t cv_discordicon = CVAR_INIT("discordicon", "Normal", CV_SAVE | CV_CALL, discordicon_cons_t, DRPC_UpdatePresence);
+
 struct discordInfo_s discordInfo;
 
 discordRequest_t *discordRequestList = NULL;
@@ -689,6 +693,11 @@ void DRPC_UpdatePresence(void)
 
 		snprintf(charname, 28, "Character: %s", skins[players[consoleplayer].skin]->realname);
 		discordPresence.smallImageText = charname; // Character name
+	}
+
+	if (cv_discordicon.value == 1)
+	{
+		discordPresence.largeImageKey = "icon_special";
 	}
 
 	if (joinSecretSet == false)
