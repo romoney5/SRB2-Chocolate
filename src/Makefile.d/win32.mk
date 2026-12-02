@@ -109,5 +109,6 @@ $(eval $(call _set,MINIUPNPC))
 
 ifdef HAVE_DISCORDRPC
 	CPPFLAGS+=-I../thirdparty/discord-rpc/include
+	LDFLAGS+=-L../thirdparty/discord-rpc/src
 	LIBS+=-ldiscord-rpc
 endif
