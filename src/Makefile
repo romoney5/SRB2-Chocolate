@@ -176,6 +176,8 @@ ifdef HAVE_DISCORDRPC
 LIBS+=-ldiscord-rpc
 CFLAGS+=-DHAVE_DISCORDRPC
 OBJS+=$(OBJDIR)/discord.o
+sources+=\
+	$(call List,../thirdparty/discord-rpc/src/Sourcefile)\
 endif
 
 ifdef DEBUGMODE

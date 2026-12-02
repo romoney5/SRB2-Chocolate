@@ -1,0 +1,8 @@
+discord_rpc.cpp
+rpc_connection.h
+rpc_connection.cpp
+serialization.h
+serialization.cpp
+connection.h
+backoff.h
+msg_queue.h
