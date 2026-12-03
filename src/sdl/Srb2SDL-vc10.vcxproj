@@ -478,7 +478,7 @@
     <ClCompile Include="..\b_bot.c" />
     <ClCompile Include="..\command.c" />
     <ClCompile Include="..\comptime.c" />
-    <ClCompile Include="..\console.c" />
+    <ClCompile Include="..\console.cpp" />
     <ClCompile Include="..\dehacked.c" />
     <ClCompile Include="..\deh_soc.c" />
     <ClCompile Include="..\deh_lua.c" />

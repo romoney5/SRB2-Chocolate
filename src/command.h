@@ -55,7 +55,7 @@ const char *COM_CompleteCommand(const char *partial, INT32 skips);
 const char *COM_CompleteAlias(const char *partial, INT32 skips);
 
 // insert at queu (at end of other command)
-#define COM_BufAddText(s) COM_BufAddTextEx(s, 0)
+#define COM_BufAddText(s) COM_BufAddTextEx(s, (com_flags_t)0)
 void COM_BufAddTextEx(const char *btext, com_flags_t flags);
 
 // insert in head (before other command)

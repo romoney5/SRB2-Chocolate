@@ -14,6 +14,8 @@
 #include <unistd.h>
 #endif
 
+extern "C"
+{
 #include "doomdef.h"
 #include "console.h"
 #include "g_game.h"
@@ -42,6 +44,18 @@
 #ifdef HWRENDER
 #include "hardware/hw_main.h"
 #endif
+}
+
+/*
+how to become busty foxgirl irl?
+
+*blushes* asking for a friend
+*/
+// - bitten2up, 2026
+// CLEARS throat
+// import some useful c++ libraries
+#include <vector>
+#include <string>
 
 #define MAXHUDLINES 20
 
@@ -51,18 +65,18 @@ I_mutex con_mutex;
 #  define Unlock_state() I_unlock_mutex(con_mutex)
 
 static boolean con_started = false; // console has been initialised
-       boolean con_startup = false; // true at game startup
-       boolean con_refresh = false; // screen needs refreshing
+	   boolean con_startup = false; // true at game startup
+	   boolean con_refresh = false; // screen needs refreshing
 static boolean con_forcepic = true; // at startup toggle console translucency when first off
-       boolean con_recalc;          // set true when screen size has changed
+	   boolean con_recalc;          // set true when screen size has changed
 
 static tic_t con_tick; // console ticker for blinking prompt cursor
-                        // con_scrollup should use time (currenttime - lasttime)..
+						// con_scrollup should use time (currenttime - lasttime)..
 
 static boolean consoletoggle; // true when console key pushed, ticker will handle
 static boolean consoleready;  // console prompt is ready
 
-       INT32 con_destlines; // vid lines used by console at final position
+	   INT32 con_destlines; // vid lines used by console at final position
 static INT32 con_curlines;  // vid lines currently used by console
 
 static UINT8  con_hudlines;             // number of console heads up message lines
@@ -72,8 +86,8 @@ static UINT32 con_hudtime[MAXHUDLINES]; // remaining time of display for hud msg
 static char *con_line;          // console text output current line
 static size_t con_cx;           // cursor position in current line
 static size_t con_cy;           // cursor line number in con_buffer, is always
-                                // increasing, and wrapped around in the text
-                                // buffer using modulo.
+								// increasing, and wrapped around in the text
+								// buffer using modulo.
 
 static size_t con_totallines;      // lines of console text into the console buffer
 static size_t con_width;           // columns of chars, depend on vid mode width
@@ -96,8 +110,6 @@ static size_t input_len; // length of current line, used to bound cursor and suc
 
 // protos.
 static void CON_InputInit(void);
-static void CON_RecalcSize(void);
-static void CON_ChangeHeight(void);
 
 static void CON_DrawBackpic(void);
 static void CONS_height_Change(void);
@@ -130,7 +142,7 @@ static CV_PossibleValue_t speed_cons_t[] = {{0, "MIN"}, {64, "MAX"}, {0, NULL}};
 static consvar_t cons_speed = CVAR_INIT ("con_speed", "8", CV_SAVE, speed_cons_t, NULL);
 
 // percentage of screen height to use for console
-static consvar_t cons_height = CVAR_INIT ("con_height", "50", CV_CALL|CV_SAVE, CV_Unsigned, CONS_height_Change);
+static consvar_t cons_height = CVAR_INIT ("con_height", "50", CV_SAVE, CV_Unsigned, NULL);
 
 static CV_PossibleValue_t backpic_cons_t[] = {{0, "translucent"}, {1, "picture"}, {0, NULL}};
 // whether to use console background picture, or translucent mode
@@ -149,18 +161,6 @@ static CV_PossibleValue_t backcolor_cons_t[] = {{0, "White"}, 		{1, "Black"},		{
 consvar_t cons_backcolor = CVAR_INIT ("con_backcolor", "Green", CV_CALL|CV_SAVE, backcolor_cons_t, CONS_backcolor_Change);
 
 static void CON_Print(char *msg);
-
-// Change the console height on demand
-//
-static void CONS_height_Change(void)
-{
-	Lock_state();
-
-	if (con_destlines > 0 && !con_startup) // If the console is open (as in, not using "bind")...
-		CON_ChangeHeight(); // ...update its height now, not only when it's closed and re-opened
-
-	Unlock_state();
-}
 
 //
 //
@@ -197,13 +197,49 @@ static void CONS_Clear_f(void)
 	Unlock_state();
 }
 
-// Choose english keymap
+// Clear time of console heads up messages
 //
-/*static void CONS_English_f(void)
+void CON_ClearHUD(void)
 {
-	shiftxform = english_shiftxform;
-	CONS_Printf(M_GetText("%s keymap.\n"), M_GetText("English"));
-}*/
+	INT32 i;
+
+	Lock_state();
+
+	Unlock_state();
+}
+
+// Force console to move out immediately
+// note: con_ticker will set consoleready false
+void CON_ToggleOff(void)
+{
+	Lock_state();
+
+	if (!con_destlines)
+	{
+		Unlock_state();
+		return;
+	}
+
+	con_destlines = 0;
+	con_curlines = 0;
+	CON_ClearHUD();
+	con_forcepic = 0;
+
+	I_UpdateMouseGrab();
+
+	Unlock_state();
+}
+
+boolean CON_Ready(void)
+{
+	boolean ready;
+	Lock_state();
+	{
+		ready = consoleready;
+	}
+	Unlock_state();
+	return ready;
+}
 
 static char *bindtable[NUMINPUTS];
 
@@ -256,7 +292,7 @@ static void CONS_Bind_f(void)
 			size_t newlen = strlen(bindtable[key]) + strlen(arg) + 1; // new length, allow space for ' ' and '\0'
 			size_t curpos = newcmd - bindtable[key]; // offset from newcmd to original pointer
 
-			newcmd = bindtable[key] = Z_Realloc(bindtable[key], newlen, PU_STATIC, NULL);
+			newcmd = bindtable[key] = (char *)Z_Realloc(bindtable[key], newlen, PU_STATIC, NULL);
 			newcmd += curpos; // reapply offset
 
 			newcmd[0] = ' '; // replace previous '\0' w/ ' '
@@ -265,7 +301,7 @@ static void CONS_Bind_f(void)
 		// first iteration
 		else
 			// allocate space for argument and a ' ' or '\0'
-			newcmd = bindtable[key] = Z_Calloc(strlen(arg) + 1, PU_STATIC, NULL);
+			newcmd = bindtable[key] = (char *)Z_Calloc(strlen(arg) + 1, PU_STATIC, NULL);
 
 		// the copy
 		strcpy(newcmd, arg);
@@ -295,7 +331,7 @@ void CON_SetupBackColormapEx(INT32 color, boolean prompt)
 {
 	UINT16 i, palsum;
 	UINT8 j, palindex;
-	UINT8 *pal = W_CacheLumpName(GetPalette(), PU_CACHE);
+	UINT8 *pal = (UINT8 *)W_CacheLumpName(GetPalette(), PU_CACHE);
 	INT32 shift = 6;
 
 	if (color == INT32_MAX)
@@ -458,8 +494,6 @@ void CON_Init(void)
 
 	Unlock_state();
 
-	CON_RecalcSize();
-
 	CON_SetupColormaps();
 
 	Lock_state();
@@ -473,7 +507,7 @@ void CON_Init(void)
 
 	// register our commands
 	//
-	COM_AddCommand("cls", CONS_Clear_f, 0);
+	COM_AddCommand("cls", CONS_Clear_f, (com_flags_t)0);
 	//COM_AddCommand("english", CONS_English_f);
 	// set console full screen for game startup MAKE SURE VID_Init() done !!!
 	Lock_state();
@@ -500,7 +534,7 @@ void CON_Init(void)
 		CV_RegisterVar(&cons_height);
 		CV_RegisterVar(&cons_backpic);
 		CV_RegisterVar(&cons_backcolor);
-		COM_AddCommand("bind", CONS_Bind_f, 0);
+		COM_AddCommand("bind", CONS_Bind_f, (com_flags_t)0);
 	}
 	else
 	{
@@ -537,375 +571,6 @@ static void CON_InputInit(void)
 	memset(inputlines, 0, sizeof (inputlines));
 	inputline = 0;
 	input_cur = input_sel = input_len = 0;
-
-	Unlock_state();
-}
-
-//======================================================================
-//                        CONSOLE EXECUTION
-//======================================================================
-
-// Called at screen size change to set the rows and line size of the
-// console text buffer.
-//
-static void CON_RecalcSize(void)
-{
-	size_t conw, oldcon_width, oldnumlines, i, oldcon_cy;
-	char *tmp_buffer;
-	char *string;
-
-	Lock_state();
-
-	switch (cv_constextsize.value)
-	{
-	case V_NOSCALEPATCH:
-		con_scalefactor = 1;
-		break;
-	case V_SMALLSCALEPATCH:
-		con_scalefactor = vid.smalldup;
-		break;
-	case V_MEDSCALEPATCH:
-		con_scalefactor = vid.meddup;
-		break;
-	default:	// Full scaling
-		con_scalefactor = vid.dup;
-		break;
-	}
-
-	con_recalc = false;
-
-	if (dedicated)
-		conw = 1;
-	else
-		conw = (vid.width>>3) / con_scalefactor - 2;
-
-	if (con_curlines == vid.height) // first init
-	{
-		con_curlines = vid.height;
-		con_destlines = vid.height;
-	}
-
-	if (con_destlines > 0) // Resize console if already open
-	{
-		CON_ChangeHeight();
-		con_curlines = con_destlines;
-	}
-
-	// check for change of video width
-	if (conw == con_width)
-	{
-		Unlock_state();
-		return; // didn't change
-	}
-
-	Unlock_state();
-
-	tmp_buffer = Z_Malloc(CON_BUFFERSIZE, PU_STATIC, NULL);
-	string = Z_Malloc(CON_BUFFERSIZE, PU_STATIC, NULL); // BP: it is a line but who know
-
-	Lock_state();
-
-	oldcon_width = con_width;
-	oldnumlines = con_totallines;
-	oldcon_cy = con_cy;
-	M_Memcpy(tmp_buffer, con_buffer, CON_BUFFERSIZE);
-
-	if (conw < 1)
-		con_width = (BASEVIDWIDTH>>3) - 2;
-	else
-		con_width = conw;
-
-	con_width += 11; // Graue 06-19-2004 up to 11 control chars per line
-
-	con_totallines = CON_BUFFERSIZE / con_width;
-	memset(con_buffer, ' ', CON_BUFFERSIZE);
-
-	con_cx = 0;
-	con_cy = con_totallines-1;
-	con_line = &con_buffer[con_cy*con_width];
-	con_scrollup = 0;
-
-	Unlock_state();
-
-	// re-arrange console text buffer to keep text
-	if (oldcon_width) // not the first time
-	{
-		for (i = oldcon_cy + 1; i < oldcon_cy + oldnumlines; i++)
-		{
-			if (tmp_buffer[(i%oldnumlines)*oldcon_width])
-			{
-				M_Memcpy(string, &tmp_buffer[(i%oldnumlines)*oldcon_width], oldcon_width);
-				conw = oldcon_width - 1;
-				while (string[conw] == ' ' && conw)
-					conw--;
-				string[conw+1] = '\n';
-				string[conw+2] = '\0';
-				CON_Print(string);
-			}
-		}
-	}
-
-	Z_Free(string);
-	Z_Free(tmp_buffer);
-}
-
-static void CON_ChangeHeight(void)
-{
-	INT32 minheight;
-
-	Lock_state();
-
-	minheight = 20 * con_scalefactor;	// 20 = 8+8+4
-
-	// toggle console in
-	con_destlines = (cons_height.value*vid.height)/100;
-	if (con_destlines < minheight)
-		con_destlines = minheight;
-	else if (con_destlines > vid.height)
-		con_destlines = vid.height;
-
-	con_destlines &= ~0x3; // multiple of text row height
-
-	Unlock_state();
-}
-
-// Handles Console moves in/out of screen (per frame)
-//
-static void CON_MoveConsole(void)
-{
-	static fixed_t fracmovement = 0;
-
-	Lock_state();
-
-	// instant
-	if (!cons_speed.value)
-	{
-		con_curlines = con_destlines;
-		Unlock_state();
-		return;
-	}
-
-	// Not instant - Increment fracmovement fractionally
-	fracmovement += FixedMul(cons_speed.value*vid.fdup, renderdeltatics);
-
-	if (con_curlines < con_destlines) // Move the console downwards
-	{
-		con_curlines += FixedInt(fracmovement); // Move by fracmovement's integer value
-		if (con_curlines > con_destlines) // If we surpassed the destination...
-			con_curlines = con_destlines; // ...clamp to it!
-	}
-	else // Move the console upwards
-	{
-		con_curlines -= FixedInt(fracmovement);
-		if (con_curlines < con_destlines)
-			con_curlines = con_destlines;
-
-		if (con_destlines == 0) // If the console is being closed, not just moved up...
-			con_tick = 0; // ...don't show the blinking cursor
-	}
-
-	fracmovement %= FRACUNIT; // Reset fracmovement's integer value, but keep the fraction
-
-	Unlock_state();
-}
-
-// Clear time of console heads up messages
-//
-void CON_ClearHUD(void)
-{
-	INT32 i;
-
-	Lock_state();
-
-	for (i = 0; i < con_hudlines; i++)
-		con_hudtime[i] = 0;
-
-	Unlock_state();
-}
-
-// Force console to move out immediately
-// note: con_ticker will set consoleready false
-void CON_ToggleOff(void)
-{
-	Lock_state();
-
-	if (!con_destlines)
-	{
-		Unlock_state();
-		return;
-	}
-
-	con_destlines = 0;
-	con_curlines = 0;
-	CON_ClearHUD();
-	con_forcepic = 0;
-
-	I_UpdateMouseGrab();
-
-	Unlock_state();
-}
-
-boolean CON_Ready(void)
-{
-	boolean ready;
-	Lock_state();
-	{
-		ready = consoleready;
-	}
-	Unlock_state();
-	return ready;
-}
-
-// Console ticker: handles console move in/out, cursor blinking
-//
-void CON_Ticker(void)
-{
-	INT32 i;
-	INT32 minheight;
-
-	Lock_state();
-
-	minheight = 20 * con_scalefactor;	// 20 = 8+8+4
-
-	// cursor blinking
-	con_tick++;
-	con_tick &= 7;
-
-	// console key was pushed
-	if (consoletoggle)
-	{
-		consoletoggle = false;
-
-		// toggle off console
-		if (con_destlines > 0)
-		{
-			con_destlines = 0;
-			CON_ClearHUD();
-			I_UpdateMouseGrab();
-		}
-		else
-			CON_ChangeHeight();
-	}
-
-	// check if console ready for prompt
-	if (con_destlines >= minheight)
-		consoleready = true;
-	else
-		consoleready = false;
-
-	// make overlay messages disappear after a while
-	for (i = 0; i < con_hudlines; i++)
-	{
-		if (con_hudtime[i])
-			con_hudtime[i]--;
-	}
-
-	Unlock_state();
-}
-
-//
-// ----
-//
-// Shortcuts for adding and deleting characters, strings, and sections
-// Necessary due to moving cursor
-//
-
-static void CON_InputClear(void)
-{
-	Lock_state();
-
-	memset(inputlines[inputline], 0, CON_MAXPROMPTCHARS);
-	input_cur = input_sel = input_len = 0;
-
-	Unlock_state();
-}
-
-static void CON_InputSetString(const char *c)
-{
-	Lock_state();
-
-	memset(inputlines[inputline], 0, CON_MAXPROMPTCHARS);
-	strcpy(inputlines[inputline], c);
-	input_cur = input_sel = input_len = strlen(c);
-
-	Unlock_state();
-}
-
-static void CON_InputAddString(const char *c)
-{
-	size_t csize = strlen(c);
-
-	Lock_state();
-
-	if (input_len + csize > CON_MAXPROMPTCHARS-1)
-	{
-		Unlock_state();
-		return;
-	}
-	if (input_cur != input_len)
-		memmove(&inputlines[inputline][input_cur+csize], &inputlines[inputline][input_cur], input_len-input_cur);
-	memcpy(&inputlines[inputline][input_cur], c, csize);
-	input_len += csize;
-	input_sel = (input_cur += csize);
-
-	Unlock_state();
-}
-
-static void CON_InputDelSelection(void)
-{
-	size_t start, end, len;
-
-	Lock_state();
-
-	if (input_cur > input_sel)
-	{
-		start = input_sel;
-		end = input_cur;
-	}
-	else
-	{
-		start = input_cur;
-		end = input_sel;
-	}
-	len = (end - start);
-
-	if (end != input_len)
-		memmove(&inputlines[inputline][start], &inputlines[inputline][end], input_len-end);
-	memset(&inputlines[inputline][input_len - len], 0, len);
-
-	input_len -= len;
-	input_sel = input_cur = start;
-
-	Unlock_state();
-}
-
-static void CON_InputAddChar(char c)
-{
-	if (input_len >= CON_MAXPROMPTCHARS-1)
-		return;
-
-	Lock_state();
-
-	if (input_cur != input_len)
-		memmove(&inputlines[inputline][input_cur+1], &inputlines[inputline][input_cur], input_len-input_cur);
-	inputlines[inputline][input_cur++] = c;
-	inputlines[inputline][++input_len] = 0;
-	input_sel = input_cur;
-
-	Unlock_state();
-}
-
-static void CON_InputDelChar(void)
-{
-	if (!input_cur)
-		return;
-
-	Lock_state();
-
-	if (input_cur != input_len)
-		memmove(&inputlines[inputline][input_cur-1], &inputlines[inputline][input_cur], input_len-input_cur);
-	inputlines[inputline][--input_len] = 0;
-	input_sel = --input_cur;
 
 	Unlock_state();
 }
@@ -977,8 +642,7 @@ boolean CON_Responder(event_t *ev)
 	}
 	else if (ev->type == ev_text)
 	{
-		if (!consoletoggle && consoleready)
-			CON_InputAddChar(key);
+		
 		return true;
 	}
 
@@ -988,326 +652,14 @@ boolean CON_Responder(event_t *ev)
 	 || key == KEY_LALT || key == KEY_RALT)
 		return true;
 
-	if (key == KEY_LEFTARROW)
-	{
-		if (input_cur != 0)
-		{
-			if (ctrldown)
-				input_cur = M_JumpWordReverse(inputlines[inputline], input_cur);
-			else
-				--input_cur;
-		}
-		if (!shiftdown)
-			input_sel = input_cur;
-		return true;
-	}
-	else if (key == KEY_RIGHTARROW)
-	{
-		if (input_cur < input_len)
-		{
-			if (ctrldown)
-				input_cur += M_JumpWord(&inputlines[inputline][input_cur]);
-			else
-				++input_cur;
-		}
-		if (!shiftdown)
-			input_sel = input_cur;
-		return true;
-	}
-
-	// backspace and delete command prompt
-	if (input_sel != input_cur)
-	{
-		if (key == KEY_BACKSPACE || key == KEY_DEL)
-		{
-			CON_InputDelSelection();
-			return true;
-		}
-	}
-	else if (key == KEY_BACKSPACE)
-	{
-		if (ctrldown && input_cur != 0)
-		{
-			input_sel = M_JumpWordReverse(inputlines[inputline], input_cur);
-			CON_InputDelSelection();
-		}
-		else
-			CON_InputDelChar();
-		return true;
-	}
-	else if (key == KEY_DEL)
-	{
-		if (input_cur == input_len)
-			return true;
-
-		if (ctrldown)
-		{
-			input_sel = input_cur + M_JumpWord(&inputlines[inputline][input_cur]);
-			CON_InputDelSelection();
-		}
-		else
-		{
-			++input_cur;
-			CON_InputDelChar();
-		}
-		return true;
-	}
-
 	// ctrl modifier -- changes behavior, adds shortcuts
 	if (ctrldown)
 	{
-		// show all cvars/commands that match what we have inputted
-		if (key == KEY_TAB)
-		{
-			if (!completion[0])
-			{
-				if (!input_len || input_len >= 40 || strchr(inputlines[inputline], ' '))
-					return true;
-				strcpy(completion, inputlines[inputline]);
-			}
-			COM_BufInsertText(completioncmd);
-			completion[0] = 0;
-			return true;
-		}
-		// ---
-
-		if (key == KEY_HOME) // oldest text in buffer
-		{
-			con_scrollup = (con_totallines-((con_curlines-16)>>3));
-			return true;
-		}
-		else if (key == KEY_END) // most recent text in buffer
-		{
-			con_scrollup = 0;
-			return true;
-		}
-
-		if (key == 'x' || key == 'X')
-		{
-			if (input_sel == input_cur) // Don't replace the clipboard without a text selection
-				return true;
-			else if (input_sel > input_cur)
-				I_ClipboardCopy(&inputlines[inputline][input_cur], input_sel-input_cur);
-			else
-				I_ClipboardCopy(&inputlines[inputline][input_sel], input_cur-input_sel);
-			CON_InputDelSelection();
-			completion[0] = 0;
-			return true;
-		}
-		else if (key == 'c' || key == 'C')
-		{
-			if (input_sel == input_cur) // Don't replace the clipboard without a text selection
-				return true;
-			else if (input_sel > input_cur)
-				I_ClipboardCopy(&inputlines[inputline][input_cur], input_sel-input_cur);
-			else
-				I_ClipboardCopy(&inputlines[inputline][input_sel], input_cur-input_sel);
-			return true;
-		}
-		else if (key == 'v' || key == 'V')
-		{
-			const char *paste = I_ClipboardPaste();
-			if (input_sel != input_cur)
-				CON_InputDelSelection();
-			if (paste != NULL)
-				CON_InputAddString(paste);
-			completion[0] = 0;
-			return true;
-		}
-
-		// Select all
-		if (key == 'a' || key == 'A')
-		{
-			input_sel = 0;
-			input_cur = input_len;
-			return true;
-		}
 
 		// ...why shouldn't it eat the key? if it doesn't, it just means you
 		// can control Sonic from the console, which is silly
 		return true;//return false;
 	}
-
-	// command completion forward (tab) and backward (shift-tab)
-	if (key == KEY_TAB)
-	{
-		// sequential command completion forward and backward
-
-		// remember typing for several completions (a-la-4dos)
-		if (!completion[0])
-		{
-			if (!input_len || input_len >= 40 || strchr(inputlines[inputline], ' '))
-				return true;
-			strcpy(completion, inputlines[inputline]);
-			skips       = 0;
-			com_skips   = 0;
-			var_skips   = 0;
-			alias_skips = 0;
-		}
-		else
-		{
-			if (shiftdown)
-			{
-				if (skips > 0)
-					skips--;
-			}
-			else
-			{
-				skips++;
-			}
-		}
-
-		if (skips <= com_skips)
-		{
-			cmd = COM_CompleteCommand(completion, skips);
-
-			if (cmd && skips == com_skips)
-			{
-				com_skips  ++;
-				var_skips  ++;
-				alias_skips++;
-			}
-		}
-
-		if (!cmd && skips <= var_skips)
-		{
-			cmd = CV_CompleteVar(completion, skips - com_skips);
-
-			if (cmd && skips == var_skips)
-			{
-				var_skips  ++;
-				alias_skips++;
-			}
-		}
-
-		if (!cmd && skips <= alias_skips)
-		{
-			cmd = COM_CompleteAlias(completion, skips - var_skips);
-
-			if (cmd && skips == alias_skips)
-			{
-				alias_skips++;
-			}
-		}
-
-		if (cmd)
-		{
-			CON_InputSetString(va("%s ", cmd));
-		}
-		else
-		{
-			skips--;
-		}
-
-		return true;
-	}
-
-	// move up (backward) in console textbuffer
-	if (key == KEY_PGUP)
-	{
-		if (con_scrollup < (con_totallines-((con_curlines-16)>>3)))
-			con_scrollup++;
-		return true;
-	}
-	else if (key == KEY_PGDN)
-	{
-		if (con_scrollup > 0)
-			con_scrollup--;
-		return true;
-	}
-	else if (key == KEY_HOME)
-	{
-		input_cur = 0;
-		if (!shiftdown)
-			input_sel = input_cur;
-		return true;
-	}
-	else if (key == KEY_END)
-	{
-		input_cur = input_len;
-		if (!shiftdown)
-			input_sel = input_cur;
-		return true;
-	}
-
-	// At this point we're messing with input
-	// Clear completion
-	completion[0] = 0;
-
-	// command enter
-	if (key == KEY_ENTER)
-	{
-		if (!input_len)
-			return true;
-
-		// push the command
-		COM_BufAddText(inputlines[inputline]);
-		COM_BufAddText("\n");
-
-		CONS_Printf("\x86""%c""\x80""%s\n", CON_PROMPTCHAR, inputlines[inputline]);
-
-		inputline = (inputline+1) & 31;
-		inputhist = inputline;
-		CON_InputClear();
-
-		return true;
-	}
-
-	// move back in input history
-	if (key == KEY_UPARROW)
-	{
-		// copy one of the previous inputlines to the current
-		do
-			inputhist = (inputhist - 1) & 31; // cycle back
-		while (inputhist != inputline && !inputlines[inputhist][0]);
-
-		// stop at the last history input line, which is the
-		// current line + 1 because we cycle through the 32 input lines
-		if (inputhist == inputline)
-			inputhist = (inputline + 1) & 31;
-
-		CON_InputSetString(inputlines[inputhist]);
-		return true;
-	}
-
-	// move forward in input history
-	if (key == KEY_DOWNARROW)
-	{
-		if (inputhist == inputline)
-			return true;
-		do
-			inputhist = (inputhist + 1) & 31;
-		while (inputhist != inputline && !inputlines[inputhist][0]);
-
-		// back to currentline
-		if (inputhist == inputline)
-			CON_InputClear();
-		else
-			CON_InputSetString(inputlines[inputhist]);
-		return true;
-	}
-
-	// allow people to use keypad in console (good for typing IP addresses) - Calum
-	if (key >= KEY_KEYPAD7 && key <= KEY_KPADDEL)
-	{
-		char keypad_translation[] = {'7','8','9','-',
-		                             '4','5','6','+',
-		                             '1','2','3',
-		                             '0','.'};
-
-		key = keypad_translation[key - KEY_KEYPAD7];
-	}
-	else if (key == KEY_KPADSLASH)
-		key = '/';
-
-	// enter a char into the command prompt
-	if (key < 32 || key > 127)
-		return true;
-
-	if (input_sel != input_cur)
-		CON_InputDelSelection();
-	if (ev->type == ev_console)
-		CON_InputAddChar(key);
 
 	return true;
 }
@@ -1323,8 +675,8 @@ static void CON_Linefeed(void)
 	con_cy++;
 	con_cx = 0;
 
-	con_line = &con_buffer[(con_cy%con_totallines)*con_width];
-	memset(con_line, ' ', con_width);
+	//con_line = &con_buffer[(con_cy%con_totallines)*con_width];
+	//memset(con_line, ' ', con_width);
 }
 
 // Outputs text into the console text buffer
@@ -1345,11 +697,13 @@ static void CON_Print(char *msg)
 		S_StartSound(NULL, sfx_radio);
 	}
 
+	return;
+
 	Lock_state();
 
 	if (!(*msg & 0x80))
 	{
-		con_line[con_cx++] = '\x80';
+		//con_line[con_cx++] = '\x80';
 		controlchars = 1;
 	}
 
@@ -1360,7 +714,7 @@ static void CON_Print(char *msg)
 		{
 			if (*msg & 0x80)
 			{
-				color = con_line[con_cx++] = *(msg++);
+				//color = con_line[con_cx++] = *(msg++);
 				controlchars++;
 				continue;
 			}
@@ -1374,16 +728,16 @@ static void CON_Print(char *msg)
 			else if (*msg == '\n') // linefeed
 			{
 				CON_Linefeed();
-				con_line[con_cx++] = color;
+				//con_line[con_cx++] = color;
 				controlchars = 1;
 			}
 			else if (*msg == ' ') // space
 			{
-				con_line[con_cx++] = ' ';
+				//con_line[con_cx++] = ' ';
 				if (con_cx - controlchars >= con_width-11)
 				{
 					CON_Linefeed();
-					con_line[con_cx++] = color;
+					//con_line[con_cx++] = color;
 					controlchars = 1;
 				}
 			}
@@ -1393,13 +747,13 @@ static void CON_Print(char *msg)
 
 				do
 				{
-					con_line[con_cx++] = ' ';
+					//con_line[con_cx++] = ' ';
 				} while ((con_cx - controlchars) % 4 != 0);
 
 				if (con_cx - controlchars >= con_width-11)
 				{
 					CON_Linefeed();
-					con_line[con_cx++] = color;
+					//con_line[con_cx++] = color;
 					controlchars = 1;
 				}
 			}
@@ -1417,16 +771,17 @@ static void CON_Print(char *msg)
 			;
 
 		// word wrap
-		if ((con_cx - controlchars) + l > con_width-11)
-		{
-			CON_Linefeed();
-			con_line[con_cx++] = color;
-			controlchars = 1;
-		}
+		//if ((con_cx - controlchars) + l > con_width-11)
+		//{
+		//	CON_Linefeed();
+		//	//con_line[con_cx++] = color;
+		//	controlchars = 1;
+		//}
 
 		// a word at a time
 		for (; l > 0; l--)
-			con_line[con_cx++] = *(msg++);
+			msg++;
+		//	con_line[con_cx++] = *(msg++);
 	}
 
 	Unlock_state();
@@ -1464,7 +819,7 @@ void CONS_Printf(const char *fmt, ...)
 	boolean refresh;
 
 	if (txt == NULL)
-		txt = malloc(8192);
+		txt = (char *)malloc(8192);
 
 	va_start(argptr, fmt);
 	vsprintf(txt, fmt, argptr);
@@ -1501,7 +856,7 @@ void CONS_Alert(alerttype_t level, const char *fmt, ...)
 	static char *txt = NULL;
 
 	if (txt == NULL)
-		txt = malloc(8192);
+		txt = (char *)malloc(8192);
 
 	va_start(argptr, fmt);
 	vsprintf(txt, fmt, argptr);
@@ -1537,7 +892,7 @@ void CONS_Debug(INT32 debugflags, const char *fmt, ...)
 		return;
 
 	if (txt == NULL)
-		txt = malloc(8192);
+		txt = (char *)malloc(8192);
 
 	va_start(argptr, fmt);
 	vsprintf(txt, fmt, argptr);
@@ -1547,166 +902,9 @@ void CONS_Debug(INT32 debugflags, const char *fmt, ...)
 	CONS_Printf("%s", txt);
 }
 
-
-// Print an error message, and wait for ENTER key to continue.
-// To make sure the user has seen the message
-//
-void CONS_Error(const char *msg)
-{
-	CONS_Printf("\x82%s", msg); // write error msg in different colour
-	CONS_Printf(M_GetText("Press ENTER to continue\n"));
-
-	// dirty quick hack, but for the good cause
-	while (I_GetKey() != KEY_ENTER)
-		I_OsPolling();
-}
-
 //======================================================================
 //                          CONSOLE DRAW
 //======================================================================
-
-// draw console prompt line
-//
-static void CON_DrawInput(void)
-{
-	INT32 charwidth = (INT32)con_scalefactor << 3;
-	const char *p = inputlines[inputline];
-	size_t c, clen, cend;
-	UINT8 lellip = 0, rellip = 0;
-	INT32 x, y, i;
-
-	y = con_curlines - 12 * con_scalefactor;
-	x = charwidth*2;
-
-	clen = con_width-13;
-
-	if (input_len <= clen)
-	{
-		c = 0;
-		clen = input_len;
-	}
-	else // input line scrolls left if it gets too long
-	{
-		clen -= 2; // There will always be some extra truncation -- but where is what we'll find out
-
-		if (input_cur <= clen/2)
-		{
-			// Close enough to right edge to show all
-			c = 0;
-			// Always will truncate right side from this position, so always draw right ellipsis
-			rellip = 1;
-		}
-		else
-		{
-			// Cursor in the middle (or right side) of input
-			// Move over for the ellipsis
-			c = input_cur - (clen/2) + 2;
-			x += charwidth*2;
-			lellip = 1;
-
-			if (c + clen >= input_len)
-			{
-				// Cursor in the right side of input
-				// We were too far over, so move back
-				c = input_len - clen;
-			}
-			else
-			{
-				// Cursor in the middle -- ellipses on both sides
-				clen -= 2;
-				rellip = 1;
-			}
-		}
-	}
-
-	if (lellip)
-	{
-		x -= charwidth*3;
-		if (input_sel < c)
-			V_DrawFill(x, y, charwidth*3, (10 * con_scalefactor), 77 | V_NOSCALESTART);
-		for (i = 0; i < 3; ++i, x += charwidth)
-			V_DrawCharacter(x, y, '.' | cv_constextsize.value | V_GRAYMAP | V_NOSCALESTART, true);
-	}
-	else
-		V_DrawCharacter(x-charwidth, y, CON_PROMPTCHAR | cv_constextsize.value | V_GRAYMAP | V_NOSCALESTART, true);
-
-	for (cend = c + clen; c < cend; ++c, x += charwidth)
-	{
-		if ((input_sel > c && input_cur <= c) || (input_sel <= c && input_cur > c))
-		{
-			V_DrawFill(x, y, charwidth, (10 * con_scalefactor), 77 | V_NOSCALESTART);
-			V_DrawCharacter(x, y, p[c] | cv_constextsize.value | V_YELLOWMAP | V_NOSCALESTART, true);
-		}
-		else
-			V_DrawCharacter(x, y, p[c] | cv_constextsize.value | V_NOSCALESTART, true);
-
-		if (c == input_cur && con_tick >= 4)
-			V_DrawCharacter(x, y + (con_scalefactor*2), '_' | cv_constextsize.value | V_NOSCALESTART, true);
-	}
-	if (cend == input_cur && con_tick >= 4)
-		V_DrawCharacter(x, y + (con_scalefactor*2), '_' | cv_constextsize.value | V_NOSCALESTART, true);
-	if (rellip)
-	{
-		if (input_sel > cend)
-			V_DrawFill(x, y, charwidth*3, (10 * con_scalefactor), 77 | V_NOSCALESTART);
-		for (i = 0; i < 3; ++i, x += charwidth)
-			V_DrawCharacter(x, y, '.' | cv_constextsize.value | V_GRAYMAP | V_NOSCALESTART, true);
-	}
-}
-
-// draw the last lines of console text to the top of the screen
-static void CON_DrawHudlines(void)
-{
-	UINT8 *p;
-	size_t i;
-	INT32 y;
-	INT32 charflags = 0;
-	INT32 charwidth = 8 * con_scalefactor;
-	INT32 charheight = 8 * con_scalefactor;
-
-	if (!con_hudlines)
-		return;
-
-	if (chat_on && OLDCHAT)
-		y = charheight; // leave place for chat input in the first row of text (only do it if consolechat is on.)
-	else
-		y = 0;
-
-	for (i = con_cy - con_hudlines; i <= con_cy; i++)
-	{
-		size_t c;
-		INT32 x;
-
-		if ((signed)i < 0)
-			continue;
-		if (con_hudtime[i%con_hudlines] == 0)
-			continue;
-
-		p = (UINT8 *)&con_buffer[(i%con_totallines)*con_width];
-
-		for (c = 0, x = 0; c < con_width; c++, x += charwidth, p++)
-		{
-			while (*p & 0x80) // Graue 06-19-2004
-			{
-				charflags = (*p & 0x7f) << V_CHARCOLORSHIFT;
-				p++;
-				c++;
-			}
-			if (c >= con_width)
-				break;
-			if (*p < FONTSTART)
-				;//charwidth = 4 * con_scalefactor;
-			else
-			{
-				//charwidth = (hu_font.chars['A'-FONTSTART]->width) * con_scalefactor;
-				V_DrawCharacter(x, y, (INT32)(*p) | charflags | cv_constextsize.value | V_NOSCALESTART, true);
-			}
-		}
-
-		//V_DrawCharacter(x, y, (p[c]&0xff) | cv_constextsize.value | V_NOSCALESTART, true);
-		y += charheight;
-	}
-}
 
 // Lactozilla: Draws the console's background picture.
 static void CON_DrawBackpic(void)
@@ -1725,7 +923,7 @@ static void CON_DrawBackpic(void)
 		piclump = W_GetNumForPatchName("MISSING");
 
 	// Cache the patch.
-	con_backpic = W_CachePatchNum(piclump, PU_PATCH);
+	con_backpic = (patch_t *)W_CachePatchNum(piclump, PU_PATCH);
 
 	// Center the backpic, and draw a vertically cropped patch.
 	w = con_backpic->width * vid.dup;
@@ -1780,44 +978,6 @@ static void CON_DrawConsole(void)
 		if (rendermode != render_none)
 			V_DrawFadeConsBack(con_curlines); // translucent background
 	}
-
-	// draw console text lines from top to bottom
-	if (con_curlines >= minheight)
-	{
-		i = con_cy - con_scrollup;
-
-		// skip the last empty line due to the cursor being at the start of a new line
-		i--;
-
-		i -= (con_curlines - minheight) / charheight;
-
-		if (rendermode == render_none) return;
-
-		for (y = (con_curlines-minheight) % charheight; y <= con_curlines-minheight; y += charheight, i++)
-		{
-			INT32 x;
-			size_t c;
-
-			p = (UINT8 *)&con_buffer[((i > 0 ? i : 0)%con_totallines)*con_width];
-
-			for (c = 0, x = charwidth; c < con_width; c++, x += charwidth, p++)
-			{
-				while (*p & 0x80)
-				{
-					charflags = (*p & 0x7f) << V_CHARCOLORSHIFT;
-					p++;
-					c++;
-				}
-				if (c >= con_width)
-					break;
-				V_DrawCharacter(x, y, (INT32)(*p) | charflags | cv_constextsize.value | V_NOSCALESTART, true);
-			}
-		}
-	}
-
-	// draw prompt if enough place (not while game startup)
-	if ((con_curlines >= (minheight-charheight)) && !con_startup)
-		CON_DrawInput();
 }
 
 // Console refresh drawer, call each frame
@@ -1832,23 +992,12 @@ void CON_Drawer(void)
 		return;
 	}
 
-	if (con_recalc)
-	{
-		CON_RecalcSize();
-		if (con_curlines <= 0)
-			CON_ClearHUD();
-	}
-
-	// console movement
-	if (con_curlines != con_destlines)
-		CON_MoveConsole();
-
 	if (con_curlines > 0)
 		CON_DrawConsole();
-	else if (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION || gamestate == GS_CREDITS
+	/*else if (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION || gamestate == GS_CREDITS
 	|| gamestate == GS_EVALUATION || gamestate == GS_ENDING || gamestate == GS_CUTSCENE
 	|| gamestate == GS_WAITINGPLAYERS || cv_debug)
-		CON_DrawHudlines();
+		CON_DrawHudlines();*/
 
 	Unlock_state();
 }
