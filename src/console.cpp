@@ -46,12 +46,6 @@ extern "C"
 #endif
 }
 
-/*
-how to become busty foxgirl irl?
-
-*blushes* asking for a friend
-*/
-// - bitten2up, 2026
 // CLEARS throat
 // import some useful c++ libraries
 #include <vector>
