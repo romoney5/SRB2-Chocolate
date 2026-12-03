@@ -65,6 +65,7 @@ static lua_CFunction liblist[] = {
 	LUA_InputLib, // inputs
 	LUA_BanpyuraLib, // banpyura-specific functions
 	LUA_HTTPLib, // http library from srb2 ax
+	LUA_SRB2Lib, // srb2-specific function replacements
 	NULL
 };
 
