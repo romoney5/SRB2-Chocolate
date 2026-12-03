@@ -1,5 +1,5 @@
 <p align = "center">
-<img width="132" height="132" alt="srb2chocolate" src="https://github.com/user-attachments/assets/94fc79e3-f048-4238-acee-37b427dc3f90" />
+<img width="128" height="130" alt="chocolate11big" src="https://github.com/user-attachments/assets/926d8260-376f-4c56-aeda-67c227bfd00a" />
 </p>
 <h1 align = "center">Sonic Robo Blast 2 Chocolate</h1>
 
@@ -24,7 +24,8 @@ Since I've used this repository as a testing workbench in the past (and the pres
 
 - chocolate-main: Main branch, most other branches are built on top of this (or Banpyura vanilla-master).
 - chocolate-next: Next branch; same as chocolate-main but synced with SRB2's v2.2.16 next branch.
-- chocolate-luajit: WIP port of LuaJIT to SRB2. You need the includes and a DLL of LuaJIT's source code in order to run this.
+- chocolate-luajit: WIP port of LuaJIT to SRB2. You need the includes and a DLL of LuaJIT's source code (see https://www.github.com/romoney5/BLuaJIT-SRB2Chocolate) in order to run this.
+- kart-discord-rpc: Experimental port of SRB2Kart's Discord Rich Presence features to Chocolate (plus source code included within the game; only MSVC is supported for now). Also features a custom SRB2 Chocolate Discord app. For a complete implementation of this with fixed invites, see luigi-budd/SRB2-edit.
 - vm-luamenu: Source code for "Luamenu," WIP recreation of SRB2's menus in Lua. See romoney5/luamenu.
 - lo: Heavy WIP infrastructure for a port of SRB2 to the LOVE game framework.
 - openlump: io.readlump Lua function, returns the content of a lump as a string.
@@ -32,7 +33,6 @@ Since I've used this repository as a testing workbench in the past (and the pres
 - twopointsevenpluswalllighting: twopointthree branch, including visual features like wall lighting, lighter drop shadows, and more accurate underwater rippling.
 - vm-avrecorder: Experimental port of Ring Racers' WebM video recorder to base vanilla-master (less C++slop features). Does not have audio and video is reported to be buggier, so be mindful of that when porting this branch.
 - (lib)avrecorder: Port of xdf (aka Alice)'s port of Lactozilla's old video encoder powered by libav. This is more heavyweight in libraries, though, and recording performance is poorer compared to avrecorder (this is not multithreaded). On the plus side, though, it supports more video formats.
-- kart-discord-rpc: Experimental port of SRB2Kart's Discord Rich Presence features to vanilla-master (plus source code included within the game). For a complete implementation of this, see luigi-budd/SRB2-edit.
 - stuff: Has various features mixed-in: a fixed-up delfile, any-resolution with fractional scaling, and a "Network Options" menu.
 - only-coraonas: WIP port of Final Demo's Corona functionality to vanilla-master. Assisted by Eden's abandoned merge request and existing leftover functionality in 2.2. Note that gr_batching must be disabled.
 - woofmidi: Port of MIDIMan's port of Woof (Doom source port)'s Native MIDI player. Crashes often.
