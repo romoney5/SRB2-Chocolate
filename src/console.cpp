@@ -122,7 +122,10 @@ static void CONS_backcolor_Change(void);
 
 static char con_buffer[CON_BUFFERSIZE];
 
-static std::vector<std::string> console_log = {""};
+static std::vector<std::string> console_log = { "" }; // shows on the console
+static std::vector<std::string> hud_log = {}; // shows on the hud (top-left)
+
+static std::string console_input = "";
 
 // how many seconds the hud messages lasts on the screen
 // CV_Unsigned can overflow when multiplied by TICRATE later, so let's use a 3-year limit instead
@@ -624,7 +627,7 @@ boolean CON_Responder(event_t *ev)
 
 		if ((key == gamecontrol[GC_CONSOLE][0] || key == gamecontrol[GC_CONSOLE][1]) && !shiftdown)
 		{
-			I_SetTextInputMode(con_destlines == 0); // inverse, since this is changed next tic.
+			I_SetTextInputMode(true); // inverse, since this is changed next tic.
 			consoletoggle = true;
 			console_on = true;
 			return true;
@@ -653,15 +656,50 @@ boolean CON_Responder(event_t *ev)
 	}
 	else if (ev->type == ev_text)
 	{
+		if (!consoletoggle)
+		{
+			// goofy
+			console_input.insert(console_input.length(), std::string((char *)(&key)));
 		
-		return true;
+			return true;
+		}
 	}
+
+	consoletoggle = false;
 
 	// Always eat ctrl/shift/alt if console open, so the menu doesn't get ideas
 	if (key == KEY_LSHIFT || key == KEY_RSHIFT
 	 || key == KEY_LCTRL || key == KEY_RCTRL
 	 || key == KEY_LALT || key == KEY_RALT)
 		return true;
+
+	if (console_on)
+	{
+		// backspace
+		if (key == KEY_BACKSPACE && console_input.length() > 0)
+		{
+			console_input.erase(console_input.length() - 1);
+
+			return true;
+		}
+
+		// command enter
+		if (key == KEY_ENTER)
+		{
+			if (console_input.empty())
+				return true;
+
+			// push the command
+			COM_BufAddText(console_input.c_str());
+			COM_BufAddText("\n");
+
+			CONS_Printf("\x86""%c""\x80""%s\n", CON_PROMPTCHAR, console_input.c_str());
+
+			console_input.clear();
+
+			return true;
+		}
+	}
 
 	// ctrl modifier -- changes behavior, adds shortcuts
 	if (ctrldown)
@@ -1012,7 +1050,7 @@ static void CON_DrawConsole(void)
 
 	if (console_on)
 	{
-		console_animation = min(console_animation + renderdeltatics / 15, FRACUNIT);
+		console_animation = min(console_animation + renderdeltatics / 14, FRACUNIT);
 	}
 	else
 	{
@@ -1034,17 +1072,29 @@ static void CON_DrawConsole(void)
 
 		// text
 		fixed_t text_scale = vid.meddup;
-		fixed_t text_spacing = tny_font.linespacing * text_scale;
+		fixed_t text_spacing = (tny_font.linespacing - 2) * text_scale;
 		fixed_t text_height = 8 * text_scale;
 
 		fixed_t background_padding = 6 * vid.dup;
 		fixed_t text_x = spacing_side + background_padding, text_y = console_animation_eased + background_height - text_height - background_padding;
 
-		V_DrawThinString(text_x, text_y + (2 * text_scale), V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, "Type a command...");
+		INT32 flags = V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH;
 
-		for (size_t i = 1; i < min(console_log.size(), 16 + 1); i++)
+		if (console_input.empty())
 		{
-			V_DrawThinString(text_x, text_y - text_height - (text_height * (i - 1)), V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, console_log[i].c_str());
+			V_DrawThinString(text_x, text_y + (2 * text_scale), flags | V_40TRANS, "Type a command...");
+		}
+		else
+		{
+			V_DrawThinString(text_x, text_y + (2 * text_scale), flags, console_input.c_str());
+		}
+
+		V_DrawThinString(text_x + V_FontStringWidth(console_input.c_str(), flags, tny_font), text_y + (2 * text_scale), flags, "|");
+
+		for (size_t i = 1; i < console_log.size() && text_y >= 0; i++)
+		{
+			V_DrawThinString(text_x, text_y - text_height, flags, console_log[i].c_str());
+			text_y -= text_spacing;
 		}
 	}
 }
