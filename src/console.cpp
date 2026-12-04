@@ -107,7 +107,6 @@ static void CON_InputInit(void);
 static void CON_DrawBackpic(void);
 static void CONS_height_Change(void);
 static void CONS_hudlines_Change(void);
-static void CONS_backcolor_Change(void);
 
 //======================================================================
 //                   CONSOLE VARS AND COMMANDS
@@ -156,7 +155,7 @@ static CV_PossibleValue_t backcolor_cons_t[] = {{0, "White"}, 		{1, "Black"},		{
 												{0, NULL}};
 
 
-consvar_t cons_backcolor = CVAR_INIT ("con_backcolor", "Green", CV_CALL|CV_SAVE, backcolor_cons_t, CONS_backcolor_Change);
+consvar_t cons_backcolor = CVAR_INIT ("con_backcolor", "Green", CV_SAVE, backcolor_cons_t, NULL);
 
 static void CON_Print(char *msg);
 
@@ -322,7 +321,6 @@ static void CONS_Bind_f(void)
 UINT8 *yellowmap, *magentamap, *lgreenmap, *bluemap, *graymap, *redmap, *orangemap, *skymap, *purplemap, *aquamap, *peridotmap, *azuremap, *brownmap, *rosymap, *invertmap;
 
 // Console BG color
-UINT8 *consolebgmap = NULL;
 UINT8 *promptbgmap = NULL;
 static UINT8 promptbgcolor = UINT8_MAX;
 
@@ -360,7 +358,6 @@ static UINT8 GetConsoleBackgroundColor(INT32 color)
 	return palindex;
 }
 
-// TODO: die consolebgmap like WHY is it not a drawfill????
 void CON_SetupBackColormapEx(INT32 color, boolean prompt)
 {
 	UINT16 i, palsum;
@@ -375,39 +372,26 @@ void CON_SetupBackColormapEx(INT32 color, boolean prompt)
 
 	palindex = GetConsoleBackgroundColor(color);
 
-	if (prompt)
-	{
-		if (!promptbgmap)
-			promptbgmap = (UINT8 *)Z_Malloc(256, PU_STATIC, NULL);
+	if (!promptbgmap)
+		promptbgmap = (UINT8 *)Z_Malloc(256, PU_STATIC, NULL);
 
-		if (color == promptbgcolor)
-			return;
-		else
-			promptbgcolor = color;
-	}
-	else if (!consolebgmap)
-		consolebgmap = (UINT8 *)Z_Malloc(256, PU_STATIC, NULL);
+	if (color == promptbgcolor)
+		return;
+	else
+		promptbgcolor = color;
 
 	// setup background colormap
 	for (i = 0, j = 0; i < 768; i += 3, j++)
 	{
 		palsum = (pal[i] + pal[i+1] + pal[i+2]) >> shift;
-		if (prompt)
-			promptbgmap[j] = (UINT8)(palindex - palsum);
-		else
-			consolebgmap[j] = (UINT8)(palindex - palsum);
+
+		promptbgmap[j] = (UINT8)(palindex - palsum);
 	}
 }
 
 void CON_SetupBackColormap(void)
 {
-	CON_SetupBackColormapEx(cons_backcolor.value, false);
 	CON_SetupBackColormapEx(1, true); // default to gray
-}
-
-static void CONS_backcolor_Change(void)
-{
-	CON_SetupBackColormapEx(cons_backcolor.value, false);
 }
 
 static void CON_SetupColormaps(void)
