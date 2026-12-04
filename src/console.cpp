@@ -122,8 +122,8 @@ static void CONS_backcolor_Change(void);
 
 static char con_buffer[CON_BUFFERSIZE];
 
-static std::vector<std::string> console_log = { "" }; // shows on the console
-static std::vector<std::string> hud_log = {}; // shows on the hud (top-left)
+static std::vector<std::string> console_log = {}; // shows on the console
+static std::vector<std::pair<std::string, tic_t>> hud_log = {}; // shows on the hud (top-left)
 
 static std::string console_input = "";
 
@@ -746,6 +746,13 @@ static void CON_Print(char *msg)
 		*msg = '\x82'; // yellow
 		S_StartSound(NULL, sfx_radio);
 	}
+	
+	// add new items if there's nothing, otherwise we index an empty list
+	if (console_log.empty())
+		console_log.push_back("");
+
+	if (hud_log.empty())
+		hud_log.push_back(std::pair("", TICRATE * 4));
 
 	for (size_t i = 0; i < strlen(msg); i++)
 	{
@@ -755,9 +762,13 @@ static void CON_Print(char *msg)
 		if (character == '\n')
 		{
 			console_log.emplace(console_log.begin(), "");
+			hud_log.push_back(std::pair("", TICRATE * 4));
 		}
 		else
+		{
 			console_log.front() += character;
+			hud_log.back().first += character;
+		}
 	}
 
 	return;
@@ -1111,10 +1122,28 @@ void CON_DrawHudlines(void)
 	fixed_t background_padding = 6 * vid.dup;
 	fixed_t text_x = spacing_side, text_y = spacing_side;
 
-	for (size_t i = min(console_log.size(), 5 + 1) - 1; i >= 1; i--)
+	auto i = hud_log.begin() + 1;
+
+	while (i != hud_log.end())
 	{
-		V_DrawThinString(text_x, text_y, V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, console_log[i].c_str());
+		auto line = i[0];
+
+		V_DrawThinString(text_x, text_y, V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, line.first.c_str());
 		text_y += text_spacing;
+
+		if (renderisnewtic)
+		{
+			(*i).second--;
+		}
+
+		if (line.second == 0)
+		{
+			i = hud_log.erase(i);
+		}
+		else
+		{
+			i++;
+		}
 	}
 }
 
