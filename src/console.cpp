@@ -104,7 +104,7 @@ static void CONS_hudlines_Change(void);
 //======================================================================
 
 static std::vector<std::string> console_log = {}; // shows on the console
-static std::vector<std::pair<std::string, tic_t>> hud_log = {}; // shows on the hud (top-left)
+static std::vector<std::pair<std::string, fixed_t>> hud_log = {}; // shows on the hud (top-left)
 
 static std::string console_input = "";
 
@@ -629,9 +629,7 @@ boolean CON_Responder(event_t *ev)
 // Outputs text into the console log
 static void CON_Print(char *msg)
 {
-	size_t l;
-	INT32 controlchars = 0; // for color changing
-	char color = '\x80';  // keep color across lines
+	fixed_t default_time = FRACUNIT * cons_hudtime.value;
 
 	if (msg == NULL)
 		return;
@@ -649,7 +647,7 @@ static void CON_Print(char *msg)
 		console_log.push_back("");
 
 	if (hud_log.empty())
-		hud_log.push_back(std::pair("", TICRATE * 4));
+		hud_log.push_back(std::pair("", default_time));
 
 	for (size_t i = 0; i < strlen(msg); i++)
 	{
@@ -658,8 +656,16 @@ static void CON_Print(char *msg)
 		// add a new line to the console log
 		if (character == '\n')
 		{
+			// just in case it's not fully registered
+			hud_log.back().second = default_time;
+
+			if (hud_log.size() > cons_hudlines.value + 1)
+			{
+				hud_log.erase(hud_log.begin());
+			}
+
 			console_log.emplace(console_log.begin(), "");
-			hud_log.push_back(std::pair("", TICRATE * 4));
+			hud_log.push_back(std::pair("", default_time));
 		}
 		else
 		{
@@ -938,21 +944,31 @@ void CON_DrawHudlines(void)
 	fixed_t background_padding = 6 * vid.dup;
 	fixed_t text_x = spacing_side, text_y = spacing_side;
 
-	auto i = hud_log.begin() + 1;
+	auto i = hud_log.begin();
 
 	while (i != hud_log.end())
 	{
-		auto line = i[0];
+		auto line = *i;
 
-		V_DrawThinString(text_x, text_y, V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, line.first.c_str());
-		text_y += text_spacing;
+		fixed_t fade = 0;
 
-		if (renderisnewtic)
+		fixed_t fade_out_threshold = FRACUNIT / 3;
+
+		fixed_t effective_spacing = text_spacing;
+
+		if (line.second <= fade_out_threshold)
 		{
-			(*i).second--;
+			fade = Easing_Linear(FixedDiv(line.second, fade_out_threshold), FRACUNIT * 10, FRACUNIT * 0) / FRACUNIT;
+			effective_spacing = Easing_InCubic(FixedDiv(line.second, fade_out_threshold), 0, FRACUNIT * effective_spacing) / FRACUNIT;
 		}
 
-		if (line.second == 0)
+		V_DrawFontString(text_x, text_y, V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH | (fade << V_ALPHASHIFT), FRACUNIT, FRACUNIT, line.first.c_str(), font);
+		text_y += effective_spacing;
+
+		// decrease in seconds
+		(*i).second -= renderdeltatics / TICRATE;
+
+		if ((*i).second <= 0)
 		{
 			i = hud_log.erase(i);
 		}
