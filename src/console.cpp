@@ -36,6 +36,7 @@ extern "C"
 #include "m_menu.h"
 #include "filesrch.h"
 #include "m_misc.h"
+#include "m_easing.h"
 
 #ifdef _WINDOWS
 #include "win32/win_main.h"
@@ -68,7 +69,7 @@ static tic_t con_tick; // console ticker for blinking prompt cursor
 						// con_scrollup should use time (currenttime - lasttime)..
 
 static boolean consoletoggle; // true when console key pushed, ticker will handle
-static boolean consoleready;  // console prompt is ready
+static boolean console_on;  // console prompt is ready
 
 	   INT32 con_destlines; // vid lines used by console at final position
 static INT32 con_curlines;  // vid lines currently used by console
@@ -203,7 +204,6 @@ void CON_ClearHUD(void)
 }
 
 // Force console to move out immediately
-// note: con_ticker will set consoleready false
 void CON_ToggleOff(void)
 {
 	Lock_state();
@@ -213,6 +213,8 @@ void CON_ToggleOff(void)
 		Unlock_state();
 		return;
 	}
+
+	console_on = false;
 
 	con_destlines = 0;
 	con_curlines = 0;
@@ -229,7 +231,7 @@ boolean CON_Ready(void)
 	boolean ready;
 	Lock_state();
 	{
-		ready = consoleready;
+		ready = console_on;
 	}
 	Unlock_state();
 	return ready;
@@ -611,11 +613,12 @@ boolean CON_Responder(event_t *ev)
 		{
 			I_SetTextInputMode(con_destlines == 0); // inverse, since this is changed next tic.
 			consoletoggle = true;
+			console_on = true;
 			return true;
 		}
 
 		// check other keys only if console prompt is active
-		if (!consoleready && key < NUMINPUTS) // metzgermeister: boundary check!!
+		if (!console_on && key < NUMINPUTS) // metzgermeister: boundary check!!
 		{
 			if (!menuactive && bindtable[key])
 			{
@@ -631,6 +634,7 @@ boolean CON_Responder(event_t *ev)
 		{
 			I_SetTextInputMode(false);
 			consoletoggle = true;
+			console_on = false;
 			return true;
 		}
 	}
@@ -948,6 +952,8 @@ static void CON_DrawBackpic(void)
 	W_UnlockCachedPatch(con_backpic);
 }
 
+static fixed_t console_animation = 0;
+
 // draw the console background, text, and prompt if enough place
 //
 static void CON_DrawConsole(void)
@@ -960,9 +966,7 @@ static void CON_DrawConsole(void)
 	INT32 charheight = charwidth;
 	INT32 minheight = 20 * con_scalefactor;	// 20 = 8+8+4
 
-	if (con_curlines <= 0)
-		return;
-
+	/*
 	// draw console background
 	if (cons_backpic.value || con_forcepic)
 		CON_DrawBackpic();
@@ -970,7 +974,29 @@ static void CON_DrawConsole(void)
 	{
 		// inu: no more width (was always 0 and vid.width)
 		if (rendermode != render_none)
-			V_DrawFadeConsBack(con_curlines); // translucent background
+			V_DrawFadeConsBack(vid.height / 2); // translucent background
+	}
+	*/
+
+	if (console_on)
+	{
+		console_animation = min(console_animation + renderdeltatics / 15, FRACUNIT);
+	}
+	else
+	{
+		console_animation = max(console_animation - renderdeltatics / 15, 0);
+	}
+
+	if (console_animation > 0.f)
+	{
+		fixed_t console_animation_eased = Easing_OutCubic(console_animation, -vid.height / 2, 0);
+		fixed_t background_fade = Easing_OutCubic(console_animation, FRACUNIT * 10, FRACUNIT * 5) / FRACUNIT;
+		fixed_t spacing_side = 4 * vid.dup;
+
+		// background
+		V_DrawFill(0, 0, vid.width, vid.height, 31 | V_NOSCALEPATCH | V_NOSCALESTART | (background_fade << V_ALPHASHIFT));
+
+		V_DrawFill(spacing_side, console_animation_eased, vid.width - spacing_side * 2, vid.height / 2, 31|V_NOSCALEPATCH|V_NOSCALESTART);
 	}
 }
 
@@ -986,8 +1012,10 @@ void CON_Drawer(void)
 		return;
 	}
 
-	if (con_curlines > 0)
-		CON_DrawConsole();
+	CON_DrawConsole();
+
+	if (console_on)
+		;
 	/*else if (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION || gamestate == GS_CREDITS
 	|| gamestate == GS_EVALUATION || gamestate == GS_ENDING || gamestate == GS_CUTSCENE
 	|| gamestate == GS_WAITINGPLAYERS || cv_debug)
