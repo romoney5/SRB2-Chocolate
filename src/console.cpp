@@ -49,6 +49,7 @@ extern "C"
 
 #include <vector>
 #include <string>
+#include <algorithm>
 
 #define MAXHUDLINES 20
 
@@ -106,7 +107,9 @@ static void CONS_hudlines_Change(void);
 static std::vector<std::string> console_log = {}; // shows on the console
 static std::vector<std::pair<std::string, fixed_t>> hud_log = {}; // shows on the hud (top-left)
 
-static std::string console_input = "";
+// input
+static std::string console_input = ""; // current input
+static std::pair<INT32, INT32> console_input_cursor = { 0, 0 };
 
 // how many seconds the hud messages lasts on the screen
 // CV_Unsigned can overflow when multiplied by TICRATE later, so let's use a 3-year limit instead
@@ -584,7 +587,10 @@ boolean CON_Responder(event_t *ev)
 		if (!consoletoggle)
 		{
 			// goofy
-			console_input.insert(console_input.length(), std::string((char *)(&key)));
+			console_input.insert(console_input_cursor.first, std::string((char *)(&key)));
+
+			console_input_cursor.first++;
+			console_input_cursor.second = console_input_cursor.first;
 		
 			return true;
 		}
@@ -596,17 +602,21 @@ boolean CON_Responder(event_t *ev)
 
 	if (console_on)
 	{
-		// backspace
-		if (key == KEY_BACKSPACE && console_input.length() > 0)
+		switch (key)
 		{
-			console_input.erase(console_input.length() - 1);
+		case KEY_BACKSPACE:
+			// backspace
+			if (console_input_cursor.first > 0)
+			{
+				console_input.erase(console_input_cursor.first - 1, 1);
+				console_input_cursor.first--;
 
-			return true;
-		}
+				return true;
+			}
 
-		// command enter
-		if (key == KEY_ENTER)
-		{
+			break;
+		case KEY_ENTER:
+			// command enter
 			if (console_input.empty())
 				return true;
 
@@ -618,7 +628,19 @@ boolean CON_Responder(event_t *ev)
 
 			console_input.clear();
 
+			console_input_cursor.first = 0;
+			console_input_cursor.second = console_input_cursor.first;
+
 			return true;
+		case KEY_LEFTARROW:
+		case KEY_RIGHTARROW:
+			INT32 amount = key == KEY_LEFTARROW ? -1 : 1;
+
+			console_input_cursor.first += amount;
+			console_input_cursor.first = std::clamp(console_input_cursor.first, 0, (int)console_input.length());
+			console_input_cursor.second = console_input_cursor.first;
+
+			break;
 		}
 	}
 
@@ -920,7 +942,9 @@ static void CON_DrawConsole(void)
 			V_DrawFontString(text_x, text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, console_input.c_str(), font);
 		}
 
-		V_DrawThinString(text_x + V_FontStringWidth(console_input.c_str(), flags, tny_font), text_y + (2 * text_scale), flags, "|");
+		// cursor
+		std::string cut = console_input.substr(0, console_input_cursor.first);
+		V_DrawFontString(text_x + V_FontStringWidth(cut.c_str(), flags, font), text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, "|", font);
 
 		for (std::string line : console_log)
 		{
@@ -932,7 +956,9 @@ static void CON_DrawConsole(void)
 			if (line == console_log.front())
 				continue;
 
-			V_DrawThinString(text_x, text_y - text_height, flags, line.c_str());
+			//char *wrapped = V_FontWordWrap(0, vid.width - spacing_side * 2, flags, FRACUNIT, line.c_str(), font);
+
+			V_DrawFontString(text_x, text_y - text_height, flags, FRACUNIT, FRACUNIT, line.c_str(), font);
 			text_y -= text_spacing;
 		}
 	}
