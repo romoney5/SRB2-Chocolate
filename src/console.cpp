@@ -122,6 +122,8 @@ static void CONS_backcolor_Change(void);
 
 static char con_buffer[CON_BUFFERSIZE];
 
+static std::vector<std::string> console_log = {""};
+
 // how many seconds the hud messages lasts on the screen
 // CV_Unsigned can overflow when multiplied by TICRATE later, so let's use a 3-year limit instead
 static CV_PossibleValue_t hudtime_cons_t[] = {{0, "MIN"}, {99999999, "MAX"}, {0, NULL}};
@@ -323,43 +325,54 @@ UINT8 *consolebgmap = NULL;
 UINT8 *promptbgmap = NULL;
 static UINT8 promptbgcolor = UINT8_MAX;
 
+static UINT8 GetConsoleBackgroundColor(INT32 color)
+{
+	UINT8 palindex;
+	INT32 shift = 6;
+
+	switch (color)
+	{
+	case 0:		palindex = 15; 	break; 	// White
+	case 1:		palindex = 31;	break; 	// Black
+	case 2:		palindex = 251;	break;	// Sepia
+	case 3:		palindex = 239;	break; 	// Brown
+	case 4:		palindex = 215; shift = 7; 	break; 	// Pink
+	case 5:		palindex = 37; shift = 7;	break; 	// Raspberry
+	case 6:		palindex = 47; shift = 7;	break; 	// Red
+	case 7:		palindex = 53;	shift = 7;	break;	// Creamsicle
+	case 8:		palindex = 63;	break; 	// Orange
+	case 9:		palindex = 56; shift = 7;	break; 	// Gold
+	case 10:	palindex = 79; shift = 7;	break; 	// Yellow
+	case 11:	palindex = 119; shift = 7; 	break; 	// Emerald
+	case 12:	palindex = 111;	break; 	// Green
+	case 13:	palindex = 136;	shift = 7; break; 	// Cyan
+	case 14:	palindex = 175; shift = 7;	break; 	// Steel
+	case 15:	palindex = 166;	shift = 7; 	break; 	// Periwinkle
+	case 16:	palindex = 159;	break; 	// Blue
+	case 17:	palindex = 187; shift = 7; 	break; 	// Purple
+	case 18:	palindex = 199; shift = 7; 	break; 	// Lavender
+	case 19:	palindex = 15; shift = 7;	break; 	// Gray
+		// Default green
+	default:	palindex = 111; break;
+	}
+
+	return palindex;
+}
+
+// TODO: die consolebgmap like WHY is it not a drawfill????
 void CON_SetupBackColormapEx(INT32 color, boolean prompt)
 {
 	UINT16 i, palsum;
 	UINT8 j, palindex;
 	UINT8 *pal = (UINT8 *)W_CacheLumpName(GetPalette(), PU_CACHE);
-	INT32 shift = 6;
+	INT32 shift = 6; // 12 colors -- shift of 7 means 6 colors
 
 	if (color == INT32_MAX)
 		color = cons_backcolor.value;
 
-	shift = 6; // 12 colors -- shift of 7 means 6 colors
+	shift = 6;
 
-	switch (color)
-	{
-		case 0:		palindex = 15; 	break; 	// White
-		case 1:		palindex = 31;	break; 	// Black
-		case 2:		palindex = 251;	break;	// Sepia
-		case 3:		palindex = 239;	break; 	// Brown
-		case 4:		palindex = 215; shift = 7; 	break; 	// Pink
-		case 5:		palindex = 37; shift = 7;	break; 	// Raspberry
-		case 6:		palindex = 47; shift = 7;	break; 	// Red
-		case 7:		palindex = 53;	shift = 7;	break;	// Creamsicle
-		case 8:		palindex = 63;	break; 	// Orange
-		case 9:		palindex = 56; shift = 7;	break; 	// Gold
-		case 10:	palindex = 79; shift = 7;	break; 	// Yellow
-		case 11:	palindex = 119; shift = 7; 	break; 	// Emerald
-		case 12:	palindex = 111;	break; 	// Green
-		case 13:	palindex = 136;	shift = 7; break; 	// Cyan
-		case 14:	palindex = 175; shift = 7;	break; 	// Steel
-		case 15:	palindex = 166;	shift = 7; 	break; 	// Periwinkle
-		case 16:	palindex = 159;	break; 	// Blue
-		case 17:	palindex = 187; shift = 7; 	break; 	// Purple
-		case 18:	palindex = 199; shift = 7; 	break; 	// Lavender
-		case 19:	palindex = 15; shift = 7;	break; 	// Gray
-		// Default green
-		default:	palindex = 111; break;
-	}
+	palindex = GetConsoleBackgroundColor(color);
 
 	if (prompt)
 	{
@@ -673,6 +686,7 @@ static void CON_Linefeed(void)
 	con_cy++;
 	con_cx = 0;
 
+	console_log.emplace(console_log.begin(), "");
 	//con_line = &con_buffer[(con_cy%con_totallines)*con_width];
 	//memset(con_line, ' ', con_width);
 }
@@ -693,6 +707,19 @@ static void CON_Print(char *msg)
 	{
 		*msg = '\x82'; // yellow
 		S_StartSound(NULL, sfx_radio);
+	}
+
+	for (size_t i = 0; i < strlen(msg); i++)
+	{
+		char character = msg[i];
+		
+		// add a new line to the console log
+		if (character == '\n')
+		{
+			console_log.emplace(console_log.begin(), "");
+		}
+		else
+			console_log.front() += character;
 	}
 
 	return;
@@ -835,7 +862,7 @@ void CONS_Printf(const char *fmt, ...)
 	Lock_state();
 
 	// make sure new text is visible
-	con_scrollup = 0;
+	//con_scrollup = 0;
 	refresh = con_refresh;
 
 	Unlock_state();
@@ -989,19 +1016,36 @@ static void CON_DrawConsole(void)
 	}
 	else
 	{
-		console_animation = max(console_animation - renderdeltatics / 15, 0);
+		console_animation = max(console_animation - renderdeltatics / 10, 0);
 	}
 
 	if (console_animation > 0.f)
 	{
-		fixed_t console_animation_eased = Easing_OutCubic(console_animation, -vid.height / 2, 0);
-		fixed_t background_fade = Easing_OutCubic(console_animation, FRACUNIT * 10, FRACUNIT * 5) / FRACUNIT;
+		fixed_t background_height = vid.height * cons_height.value / 100;
 		fixed_t spacing_side = 4 * vid.dup;
 
-		// background
-		V_DrawFill(0, 0, vid.width, vid.height, 31 | V_NOSCALEPATCH | V_NOSCALESTART | (background_fade << V_ALPHASHIFT));
+		fixed_t console_animation_eased = Easing_OutCubic(console_animation, -background_height, 0);
+		fixed_t scrim_fade = Easing_OutCubic(console_animation, FRACUNIT * 10, FRACUNIT * 5) / FRACUNIT;
 
-		V_DrawFill(spacing_side, console_animation_eased, vid.width - spacing_side * 2, vid.height / 2, 31|V_NOSCALEPATCH|V_NOSCALESTART);
+		// scrim
+		V_DrawFill(0, 0, vid.width, vid.height, 31 | V_NOSCALEPATCH | V_NOSCALESTART | (scrim_fade << V_ALPHASHIFT));
+
+		V_DrawFill(spacing_side, console_animation_eased, vid.width - spacing_side * 2, background_height, GetConsoleBackgroundColor(cons_backcolor.value) | V_NOSCALEPATCH | V_NOSCALESTART);
+
+		// text
+		fixed_t text_scale = vid.meddup;
+		fixed_t text_spacing = tny_font.linespacing * text_scale;
+		fixed_t text_height = 8 * text_scale;
+
+		fixed_t background_padding = 6 * vid.dup;
+		fixed_t text_x = spacing_side + background_padding, text_y = console_animation_eased + background_height - text_height - background_padding;
+
+		V_DrawThinString(text_x, text_y + (2 * text_scale), V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, "Type a command...");
+
+		for (size_t i = 1; i < min(console_log.size(), 16 + 1); i++)
+		{
+			V_DrawThinString(text_x, text_y - text_height - (text_height * (i - 1)), V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, console_log[i].c_str());
+		}
 	}
 }
 
