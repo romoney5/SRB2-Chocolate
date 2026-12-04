@@ -860,25 +860,30 @@ void CONS_Alert(alerttype_t level, const char *fmt, ...)
 	vsprintf(txt, fmt, argptr);
 	va_end(argptr);
 
+	// romoney5: only display the color in the in-game console,
+	// the log still gets text for easier searching
 	switch (level)
 	{
 		case CONS_NOTICE:
 			// no notice for notices, hehe
-			CONS_Printf("\x83" "%s" "\x80 ", M_GetText("NOTICE:"));
+			CON_LogMessage(M_GetText("NOTICE: "));
+			CONS_Printf("\x83");
 			break;
 		case CONS_WARNING:
 			refreshdirmenu |= REFRESHDIR_WARNING;
-			CONS_Printf("\x82" "%s" "\x80 ", M_GetText("WARNING:"));
+			CON_LogMessage(M_GetText("WARNING: "));
+			CONS_Printf("\x82");
 			break;
 		case CONS_ERROR:
 			refreshdirmenu |= REFRESHDIR_ERROR;
-			CONS_Printf("\x85" "%s" "\x80 ", M_GetText("ERROR:"));
+			CON_LogMessage(M_GetText("ERROR: "));
+			CONS_Printf("\x85");
 			break;
 	}
 
 	// I am lazy and I feel like just letting CONS_Printf take care of things.
 	// Is that okay?
-	CONS_Printf("%s", txt);
+	CONS_Printf("%s\x80", txt);
 }
 
 void CONS_Debug(INT32 debugflags, const char *fmt, ...)
