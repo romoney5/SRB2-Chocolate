@@ -117,9 +117,8 @@ static consvar_t cons_hudtime = CVAR_INIT ("con_hudtime", "5", CV_SAVE, hudtime_
 static CV_PossibleValue_t hudlines_cons_t[] = {{0, "MIN"}, {MAXHUDLINES, "MAX"}, {0, NULL}};
 static consvar_t cons_hudlines = CVAR_INIT ("con_hudlines", "5", CV_SAVE, hudlines_cons_t, NULL);
 
-// number of lines console move per frame
-// (con_speed needs a limit, apparently)
-static CV_PossibleValue_t speed_cons_t[] = {{0, "MIN"}, {64, "MAX"}, {0, NULL}};
+// console animation speed
+static CV_PossibleValue_t speed_cons_t[] = {{1, "MIN"}, {100, "MAX"}, {0, NULL}};
 static consvar_t cons_speed = CVAR_INIT ("con_speed", "8", CV_SAVE, speed_cons_t, NULL);
 
 // percentage of screen height to use for console
@@ -868,11 +867,11 @@ static void CON_DrawConsole(void)
 {
 	if (console_on)
 	{
-		console_animation = min(console_animation + renderdeltatics / 14, FRACUNIT);
+		console_animation = min(console_animation + renderdeltatics * cons_speed.value / 100, FRACUNIT);
 	}
 	else
 	{
-		console_animation = max(console_animation - renderdeltatics / 10, 0);
+		console_animation = max(console_animation - renderdeltatics * cons_speed.value / 72, 0);
 	}
 
 	if (console_animation > 0.f)
