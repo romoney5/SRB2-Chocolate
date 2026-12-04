@@ -2099,27 +2099,40 @@ void V_DrawFontStringAtFixed(fixed_t x, fixed_t y, INT32 option, fixed_t pscale,
 	const char *ch = string;
 	INT32 charflags = (option & V_CHARCOLORMASK);
 	INT32 spacewidth = font.spacewidth, charwidth = 0;
+	INT32 dup;
 
 	INT32 lowercase = (option & V_ALLOWLOWERCASE);
 	option &= ~V_FLIP; // which is also shared with V_ALLOWLOWERCASE...
 
+	// romoney5: proper text scaling for the new console
+	dup = vid.dup;
+	if (option & V_SCALEPATCHMASK) switch (option & V_SCALEPATCHMASK)
+	{
+	case V_NOSCALEPATCH:
+		dup = 1;
+		break;
+	case V_SMALLSCALEPATCH:
+		dup = vid.smalldup;
+		break;
+	case V_MEDSCALEPATCH:
+		dup = vid.meddup;
+		break;
+	}
+
 	if (option & V_NOSCALESTART)
 	{
-		dupx = vid.dup<<FRACBITS;
-		dupy = vid.dup<<FRACBITS;
+		dupx = dup<<FRACBITS;
+		dupy = dup<<FRACBITS;
 		scrwidth = vid.width;
 	}
 	else
 	{
 		dupx = pscale;
 		dupy = vscale;
-		scrwidth = FixedDiv(vid.width<<FRACBITS, vid.dup);
+		scrwidth = FixedDiv(vid.width<<FRACBITS, dup);
 		left = (scrwidth - (BASEVIDWIDTH << FRACBITS))/2;
 		scrwidth -= left;
 	}
-
-	if (option & V_NOSCALEPATCH)
-		scrwidth *= vid.dup;
 
 	switch (option & V_SPACINGMASK) // TODO: 2.3: drop support for these crusty flags
 	{
