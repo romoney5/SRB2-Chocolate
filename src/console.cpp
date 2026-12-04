@@ -1017,15 +1017,14 @@ void CON_DrawHudlines(void)
 //
 void CON_Drawer(void)
 {
-	Lock_state();
-
 	if (!con_started || !graphics_started)
 	{
-		Unlock_state();
 		return;
 	}
 
-	if (/*!console_on &&*/ true || (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION || gamestate == GS_CREDITS
+	Lock_state();
+
+	if (!console_on && (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION || gamestate == GS_CREDITS
 	|| gamestate == GS_EVALUATION || gamestate == GS_ENDING || gamestate == GS_CUTSCENE
 	|| gamestate == GS_WAITINGPLAYERS || cv_debug))
 		CON_DrawHudlines();
