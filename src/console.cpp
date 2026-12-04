@@ -47,8 +47,6 @@ extern "C"
 #endif
 }
 
-// CLEARS throat
-// import some useful c++ libraries
 #include <vector>
 #include <string>
 
@@ -520,7 +518,6 @@ void CON_Init(void)
 	// register our commands
 	//
 	COM_AddCommand("cls", CONS_Clear_f, (com_flags_t)0);
-	//COM_AddCommand("english", CONS_English_f);
 	// set console full screen for game startup MAKE SURE VID_Init() done !!!
 	Lock_state();
 
@@ -713,23 +710,7 @@ boolean CON_Responder(event_t *ev)
 	return true;
 }
 
-// Insert a new line in the console text buffer
-//
-static void CON_Linefeed(void)
-{
-	// set time for heads up messages
-	if (con_hudlines)
-		con_hudtime[con_cy%con_hudlines] = cons_hudtime.value*TICRATE;
-
-	con_cy++;
-	con_cx = 0;
-
-	console_log.emplace(console_log.begin(), "");
-	//con_line = &con_buffer[(con_cy%con_totallines)*con_width];
-	//memset(con_line, ' ', con_width);
-}
-
-// Outputs text into the console text buffer
+// Outputs text into the console log
 static void CON_Print(char *msg)
 {
 	size_t l;
@@ -795,13 +776,13 @@ static void CON_Print(char *msg)
 			else if (*msg == '\r') // carriage return
 			{
 				con_cy--;
-				CON_Linefeed();
+				//CON_Linefeed();
 				color = '\x80';
 				controlchars = 0;
 			}
 			else if (*msg == '\n') // linefeed
 			{
-				CON_Linefeed();
+				//CON_Linefeed();
 				//con_line[con_cx++] = color;
 				controlchars = 1;
 			}
@@ -810,7 +791,7 @@ static void CON_Print(char *msg)
 				//con_line[con_cx++] = ' ';
 				if (con_cx - controlchars >= con_width-11)
 				{
-					CON_Linefeed();
+					//CON_Linefeed();
 					//con_line[con_cx++] = color;
 					controlchars = 1;
 				}
@@ -826,7 +807,7 @@ static void CON_Print(char *msg)
 
 				if (con_cx - controlchars >= con_width-11)
 				{
-					CON_Linefeed();
+					//CON_Linefeed();
 					//con_line[con_cx++] = color;
 					controlchars = 1;
 				}
@@ -1040,7 +1021,6 @@ static fixed_t console_animation = 0;
 static void CON_DrawConsole(void)
 {
 	UINT8 *p;
-	size_t i;
 	INT32 y;
 	INT32 charflags = 0;
 	INT32 charwidth = (INT32)con_scalefactor << 3;
@@ -1102,9 +1082,17 @@ static void CON_DrawConsole(void)
 
 		V_DrawThinString(text_x + V_FontStringWidth(console_input.c_str(), flags, tny_font), text_y + (2 * text_scale), flags, "|");
 
-		for (size_t i = 1; i < console_log.size() && text_y >= 0; i++)
+		for (std::string line : console_log)
 		{
-			V_DrawThinString(text_x, text_y - text_height, flags, console_log[i].c_str());
+			// don't go off screen
+			if (text_y < 0)
+				break;
+
+			// skip the unfinished line
+			if (line == console_log.front())
+				continue;
+
+			V_DrawThinString(text_x, text_y - text_height, flags, line.c_str());
 			text_y -= text_spacing;
 		}
 	}
