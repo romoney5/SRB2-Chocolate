@@ -2484,6 +2484,22 @@ INT32 V_FontStringWidth(const char *string, INT32 option, fontdef_t font)
 {
 	INT32 c, w = 0, wline = 0;
 	INT32 spacewidth = font.spacewidth, charwidth = 0;
+	INT32 dup;
+
+	// romoney5: proper text scaling for the new console
+	dup = vid.dup;
+	if (option & V_SCALEPATCHMASK) switch (option & V_SCALEPATCHMASK)
+	{
+	case V_NOSCALEPATCH:
+		dup = 1;
+		break;
+	case V_SMALLSCALEPATCH:
+		dup = vid.smalldup;
+		break;
+	case V_MEDSCALEPATCH:
+		dup = vid.meddup;
+		break;
+	}
 
 	switch (option & V_SPACINGMASK)
 	{
@@ -2519,7 +2535,7 @@ INT32 V_FontStringWidth(const char *string, INT32 option, fontdef_t font)
 	w = max(wline, w);
 
 	if (option & (V_NOSCALESTART|V_NOSCALEPATCH))
-		w *= vid.dup;
+		w *= dup;
 
 	return w;
 }
