@@ -848,7 +848,7 @@ static void CON_DrawConsole(void)
 		// scrim
 		V_DrawFill(0, 0, vid.width, vid.height, 31 | V_NOSCALEPATCH | V_NOSCALESTART | (scrim_fade << V_ALPHASHIFT));
 
-		V_DrawFill(spacing_side, console_animation_eased, vid.width - spacing_side * 2, background_height, GetConsoleBackgroundColor(cons_backcolor.value) | V_NOSCALEPATCH | V_NOSCALESTART);
+		V_DrawFill(spacing_side, console_animation_eased, vid.width - spacing_side * 2, background_height, GetConsoleBackgroundColor(cons_backcolor.value) | V_NOSCALEPATCH | V_NOSCALESTART | V_30TRANS);
 
 		// text
 		fixed_t text_scale = vid.meddup;
