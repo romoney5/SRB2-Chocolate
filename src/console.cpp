@@ -1049,6 +1049,25 @@ static void CON_DrawConsole(void)
 	}
 }
 
+void CON_DrawHudlines(void)
+{
+	// text
+	fixed_t spacing_side = 4 * vid.dup;
+
+	fixed_t text_scale = vid.meddup;
+	fixed_t text_spacing = (tny_font.linespacing - 2) * text_scale;
+	fixed_t text_height = 8 * text_scale;
+
+	fixed_t background_padding = 6 * vid.dup;
+	fixed_t text_x = spacing_side, text_y = spacing_side;
+
+	for (size_t i = min(console_log.size(), 5 + 1) - 1; i >= 1; i--)
+	{
+		V_DrawThinString(text_x, text_y, V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH, console_log[i].c_str());
+		text_y += text_spacing;
+	}
+}
+
 // Console refresh drawer, call each frame
 //
 void CON_Drawer(void)
@@ -1061,14 +1080,12 @@ void CON_Drawer(void)
 		return;
 	}
 
-	CON_DrawConsole();
-
-	if (console_on)
-		;
-	/*else if (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION || gamestate == GS_CREDITS
+	if (/*!console_on &&*/ true || (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION || gamestate == GS_CREDITS
 	|| gamestate == GS_EVALUATION || gamestate == GS_ENDING || gamestate == GS_CUTSCENE
-	|| gamestate == GS_WAITINGPLAYERS || cv_debug)
-		CON_DrawHudlines();*/
+	|| gamestate == GS_WAITINGPLAYERS || cv_debug))
+		CON_DrawHudlines();
+
+	CON_DrawConsole();
 
 	Unlock_state();
 }
