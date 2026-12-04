@@ -23,17 +23,13 @@ boolean CON_Responder(event_t *ev);
 
 extern I_mutex con_mutex;
 
-// set true when screen size has changed, to adapt console
-extern boolean con_recalc;
-
 // console being displayed at game startup
 extern boolean con_startup;
 
 // needs explicit screen refresh until we are in the main game loop
 extern boolean con_refresh;
 
-// 0 means console if off, or moving out
-extern INT32 con_destlines;
+extern boolean console_on;
 
 // console text scale factor
 extern UINT32 con_scalefactor;

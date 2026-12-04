@@ -61,19 +61,12 @@ static boolean con_started = false; // console has been initialised
 	   boolean con_startup = false; // true at game startup
 	   boolean con_refresh = false; // screen needs refreshing
 static boolean con_forcepic = true; // at startup toggle console translucency when first off
-	   boolean con_recalc;          // set true when screen size has changed
 
 static tic_t con_tick; // console ticker for blinking prompt cursor
 						// con_scrollup should use time (currenttime - lasttime)..
 
 static boolean consoletoggle; // true when console key pushed, ticker will handle
-static boolean console_on;  // console prompt is ready
-
-	   INT32 con_destlines; // vid lines used by console at final position
-static INT32 con_curlines;  // vid lines currently used by console
-
-static UINT8  con_hudlines;             // number of console heads up message lines
-static UINT32 con_hudtime[MAXHUDLINES]; // remaining time of display for hud msg lines
+boolean console_on;  // console prompt is ready
 
 // console text output
 static char *con_line;          // console text output current line
@@ -102,8 +95,6 @@ static size_t input_len; // length of current line, used to bound cursor and suc
 // notice: input does NOT include the "$" at the start of the line. - 11/3/16
 
 // protos.
-static void CON_InputInit(void);
-
 static void CON_DrawBackpic(void);
 static void CONS_height_Change(void);
 static void CONS_hudlines_Change(void);
@@ -111,13 +102,6 @@ static void CONS_hudlines_Change(void);
 //======================================================================
 //                   CONSOLE VARS AND COMMANDS
 //======================================================================
-#ifdef macintosh
-#define CON_BUFFERSIZE 4096 // my compiler can't handle local vars >32k
-#else
-#define CON_BUFFERSIZE 32768
-#endif
-
-static char con_buffer[CON_BUFFERSIZE];
 
 static std::vector<std::string> console_log = {}; // shows on the console
 static std::vector<std::pair<std::string, tic_t>> hud_log = {}; // shows on the hud (top-left)
@@ -131,7 +115,7 @@ static consvar_t cons_hudtime = CVAR_INIT ("con_hudtime", "5", CV_SAVE, hudtime_
 
 // number of lines displayed on the HUD
 static CV_PossibleValue_t hudlines_cons_t[] = {{0, "MIN"}, {MAXHUDLINES, "MAX"}, {0, NULL}};
-static consvar_t cons_hudlines = CVAR_INIT ("con_hudlines", "5", CV_CALL|CV_SAVE, hudlines_cons_t, CONS_hudlines_Change);
+static consvar_t cons_hudlines = CVAR_INIT ("con_hudlines", "5", CV_SAVE, hudlines_cons_t, NULL);
 
 // number of lines console move per frame
 // (con_speed needs a limit, apparently)
@@ -157,26 +141,11 @@ static CV_PossibleValue_t backcolor_cons_t[] = {{0, "White"}, 		{1, "Black"},		{
 
 consvar_t cons_backcolor = CVAR_INIT ("con_backcolor", "Green", CV_SAVE, backcolor_cons_t, NULL);
 
+
+
+
+
 static void CON_Print(char *msg);
-
-//
-//
-static void CONS_hudlines_Change(void)
-{
-	INT32 i;
-
-	Lock_state();
-
-	// Clear the currently displayed lines
-	for (i = 0; i < con_hudlines; i++)
-		con_hudtime[i] = 0;
-
-	con_hudlines = cons_hudlines.value;
-
-	Unlock_state();
-
-	CONS_Printf(M_GetText("Number of console HUD lines is now %d\n"), con_hudlines);
-}
 
 // Clear console text buffer
 //
@@ -184,12 +153,6 @@ static void CONS_Clear_f(void)
 {
 	Lock_state();
 
-	memset(con_buffer, 0, CON_BUFFERSIZE);
-
-	con_cx = 0;
-	con_cy = con_totallines-1;
-	con_line = &con_buffer[con_cy*con_width];
-	con_scrollup = 0;
 
 	Unlock_state();
 }
@@ -198,8 +161,6 @@ static void CONS_Clear_f(void)
 //
 void CON_ClearHUD(void)
 {
-	INT32 i;
-
 	Lock_state();
 
 	Unlock_state();
@@ -208,20 +169,14 @@ void CON_ClearHUD(void)
 // Force console to move out immediately
 void CON_ToggleOff(void)
 {
-	Lock_state();
-
-	if (!con_destlines)
-	{
-		Unlock_state();
+	if (!console_on)
 		return;
-	}
+
+	Lock_state();
 
 	console_on = false;
 
-	con_destlines = 0;
-	con_curlines = 0;
 	CON_ClearHUD();
-	con_forcepic = 0;
 
 	I_UpdateMouseGrab();
 
@@ -480,9 +435,6 @@ void CON_Init(void)
 
 	Lock_state();
 
-	// clear all lines
-	memset(con_buffer, 0, CON_BUFFERSIZE);
-
 	// make sure it is ready for the loading screen
 	con_width = 0;
 
@@ -490,25 +442,9 @@ void CON_Init(void)
 
 	CON_SetupColormaps();
 
-	Lock_state();
-
-	con_hudlines = atoi(cons_hudlines.defaultvalue);
-
-	Unlock_state();
-
-	// setup console input filtering
-	CON_InputInit();
-
 	// register our commands
 	//
 	COM_AddCommand("cls", CONS_Clear_f, (com_flags_t)0);
-	// set console full screen for game startup MAKE SURE VID_Init() done !!!
-	Lock_state();
-
-	con_destlines = vid.height;
-	con_curlines = vid.height;
-
-	Unlock_state();
 
 	if (!dedicated)
 	{
@@ -554,20 +490,6 @@ void CON_StopRefresh(void)
 		con_refresh = false;
 }
 
-// Console input initialization
-//
-static void CON_InputInit(void)
-{
-	Lock_state();
-
-	// prepare the first prompt line
-	memset(inputlines, 0, sizeof (inputlines));
-	inputline = 0;
-	input_cur = input_sel = input_len = 0;
-
-	Unlock_state();
-}
-
 //
 // ----
 //
@@ -576,15 +498,7 @@ static void CON_InputInit(void)
 //
 boolean CON_Responder(event_t *ev)
 {
-	// sequential completions a la 4dos
-	static char completioncmd[80 + sizeof("find ")] = "find ";
-	static char *completion = &completioncmd[sizeof("find ")-1];
-
 	static INT32 skips;
-
-	static INT32   com_skips;
-	static INT32   var_skips;
-	static INT32 alias_skips;
 
 	const char *cmd = NULL;
 	INT32 key;
@@ -649,10 +563,6 @@ boolean CON_Responder(event_t *ev)
 	consoletoggle = false;
 
 	// Always eat ctrl/shift/alt if console open, so the menu doesn't get ideas
-	if (key == KEY_LSHIFT || key == KEY_RSHIFT
-	 || key == KEY_LCTRL || key == KEY_RCTRL
-	 || key == KEY_LALT || key == KEY_RALT)
-		return true;
 
 	if (console_on)
 	{
@@ -735,95 +645,6 @@ static void CON_Print(char *msg)
 			hud_log.back().first += character;
 		}
 	}
-
-	return;
-
-	Lock_state();
-
-	if (!(*msg & 0x80))
-	{
-		//con_line[con_cx++] = '\x80';
-		controlchars = 1;
-	}
-
-	while (*msg)
-	{
-		// skip non-printable characters and white spaces
-		while (*msg && *msg <= ' ')
-		{
-			if (*msg & 0x80)
-			{
-				//color = con_line[con_cx++] = *(msg++);
-				controlchars++;
-				continue;
-			}
-			else if (*msg == '\r') // carriage return
-			{
-				con_cy--;
-				//CON_Linefeed();
-				color = '\x80';
-				controlchars = 0;
-			}
-			else if (*msg == '\n') // linefeed
-			{
-				//CON_Linefeed();
-				//con_line[con_cx++] = color;
-				controlchars = 1;
-			}
-			else if (*msg == ' ') // space
-			{
-				//con_line[con_cx++] = ' ';
-				if (con_cx - controlchars >= con_width-11)
-				{
-					//CON_Linefeed();
-					//con_line[con_cx++] = color;
-					controlchars = 1;
-				}
-			}
-			else if (*msg == '\t')
-			{
-				// adds tab spaces for nice layout in console
-
-				do
-				{
-					//con_line[con_cx++] = ' ';
-				} while ((con_cx - controlchars) % 4 != 0);
-
-				if (con_cx - controlchars >= con_width-11)
-				{
-					//CON_Linefeed();
-					//con_line[con_cx++] = color;
-					controlchars = 1;
-				}
-			}
-			msg++;
-		}
-
-		if (*msg == '\0')
-		{
-			Unlock_state();
-			return;
-		}
-
-		// printable character
-		for (l = 0; l < (con_width-11) && msg[l] > ' '; l++)
-			;
-
-		// word wrap
-		//if ((con_cx - controlchars) + l > con_width-11)
-		//{
-		//	CON_Linefeed();
-		//	//con_line[con_cx++] = color;
-		//	controlchars = 1;
-		//}
-
-		// a word at a time
-		for (; l > 0; l--)
-			msg++;
-		//	con_line[con_cx++] = *(msg++);
-	}
-
-	Unlock_state();
 }
 
 void CON_LogMessage(const char *msg)
