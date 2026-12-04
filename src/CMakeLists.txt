@@ -18,7 +18,7 @@ add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
 	g_input.c
 	am_map.c
 	command.c
-	console.c
+	console.cpp
 	hu_stuff.c
 	i_time.c
 	y_inter.c
