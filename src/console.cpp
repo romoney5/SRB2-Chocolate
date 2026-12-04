@@ -169,6 +169,7 @@ static void CONS_Clear_f(void)
 {
 	Lock_state();
 
+	console_log.clear();
 
 	Unlock_state();
 }
@@ -178,6 +179,8 @@ static void CONS_Clear_f(void)
 void CON_ClearHUD(void)
 {
 	Lock_state();
+
+	hud_log.clear();
 
 	Unlock_state();
 }
@@ -546,6 +549,9 @@ boolean CON_Responder(event_t *ev)
 			I_SetTextInputMode(true); // inverse, since this is changed next tic.
 			consoletoggle = true;
 			console_on = true;
+
+			CON_ClearHUD();
+
 			return true;
 		}
 
@@ -567,6 +573,9 @@ boolean CON_Responder(event_t *ev)
 			I_SetTextInputMode(false);
 			consoletoggle = true;
 			console_on = false;
+
+			CON_ClearHUD();
+
 			return true;
 		}
 	}
