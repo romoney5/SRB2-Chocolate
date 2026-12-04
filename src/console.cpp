@@ -793,23 +793,7 @@ static void CON_DrawBackpic(void)
 	// Center the backpic, and draw a vertically cropped patch.
 	w = con_backpic->width * vid.dup;
 	x = (vid.width / 2) - (w / 2);
-	h = con_curlines/vid.dup;
-
-	// If the patch doesn't fill the entire screen,
-	// then fill the sides with a solid color.
-	if (x > 0)
-	{
-		column_t *column = &con_backpic->columns[0];
-		if (column->num_posts && !column->posts[0].topdelta)
-		{
-			UINT8 *source = column->pixels;
-			INT32 color = (source[0] | V_NOSCALESTART);
-			// left side
-			V_DrawFill(0, 0, x, con_curlines, color);
-			// right side
-			V_DrawFill((x + w), 0, (vid.width - w), con_curlines, color);
-		}
-	}
+	h = vid.height/vid.dup;
 
 	// Draw the patch.
 	V_DrawCroppedPatch(x << FRACBITS, 0, FRACUNIT, FRACUNIT, V_NOSCALESTART, con_backpic, NULL,
