@@ -142,8 +142,25 @@ static CV_PossibleValue_t backcolor_cons_t[] = {{0, "White"}, 		{1, "Black"},		{
 consvar_t cons_backcolor = CVAR_INIT ("con_backcolor", "Green", CV_SAVE, backcolor_cons_t, NULL);
 
 
+// spacing of the console between edges
+static consvar_t cons_spacing = CVAR_INIT("con_spacing", "4", CV_SAVE | CV_CLIENT, CV_Unsigned, NULL);
 
+// font style (thin or normal)
+static CV_PossibleValue_t fontstyle_cons_t[] = { {0, "Thin"}, {1, "Normal"}, {0, NULL} };
+static consvar_t cons_fontstyle = CVAR_INIT("con_fontstyle", "Thin", CV_SAVE | CV_CLIENT, fontstyle_cons_t, NULL);
 
+// easing style
+static CV_PossibleValue_t animationstyle_cons_t[] = {
+	{0, "Linear"},
+	{1, "Cubic Out"},
+	//{2, "Cubic Out (reversed)"},
+	{2, "Cubic In-Out"},
+	{3, "Quart Out"},
+	{4, "Quint Out"},
+	{5, "Back Out"},
+	{0, NULL}
+};
+static consvar_t cons_animationstyle = CVAR_INIT("con_animationstyle", "Cubic Out", CV_SAVE | CV_CLIENT, animationstyle_cons_t, NULL);
 
 static void CON_Print(char *msg);
 
@@ -463,6 +480,11 @@ void CON_Init(void)
 		CV_RegisterVar(&cons_height);
 		CV_RegisterVar(&cons_backpic);
 		CV_RegisterVar(&cons_backcolor);
+
+		CV_RegisterVar(&cons_spacing);
+		CV_RegisterVar(&cons_fontstyle);
+		CV_RegisterVar(&cons_animationstyle);
+
 		COM_AddCommand("bind", CONS_Bind_f, (com_flags_t)0);
 	}
 	else
@@ -805,29 +827,39 @@ static void CON_DrawBackpic(void)
 
 static fixed_t console_animation = 0;
 
+static fontdef_t GetCurrentFont(void)
+{
+	switch (cons_fontstyle.value)
+	{
+	case 0: return tny_font;
+	case 1: return hu_font;
+
+	default: return hu_font;
+	}
+}
+
+// return a pointer to the selected easing function to be used later
+static fixed_t (*GetCurrentEasingFunction(void))(fixed_t, fixed_t, fixed_t)
+{
+	switch (cons_animationstyle.value)
+	{
+	case 0: return Easing_Linear;
+	case 1: return Easing_OutCubic;
+	case 2: return Easing_InOutCubic;
+	case 3: return Easing_OutQuart;
+	case 4: return Easing_OutQuint;
+	case 5: return Easing_OutBack;
+
+	//case 4: return console_on ? Easing_OutCubic : Easing_InCubic;
+
+	default: return Easing_Linear;
+	}
+}
+
 // draw the console background, text, and prompt if enough place
 //
 static void CON_DrawConsole(void)
 {
-	UINT8 *p;
-	INT32 y;
-	INT32 charflags = 0;
-	INT32 charwidth = (INT32)con_scalefactor << 3;
-	INT32 charheight = charwidth;
-	INT32 minheight = 20 * con_scalefactor;	// 20 = 8+8+4
-
-	/*
-	// draw console background
-	if (cons_backpic.value || con_forcepic)
-		CON_DrawBackpic();
-	else
-	{
-		// inu: no more width (was always 0 and vid.width)
-		if (rendermode != render_none)
-			V_DrawFadeConsBack(vid.height / 2); // translucent background
-	}
-	*/
-
 	if (console_on)
 	{
 		console_animation = min(console_animation + renderdeltatics / 14, FRACUNIT);
@@ -840,10 +872,13 @@ static void CON_DrawConsole(void)
 	if (console_animation > 0.f)
 	{
 		fixed_t background_height = vid.height * cons_height.value / 100;
-		fixed_t spacing_side = 4 * vid.dup;
+		fixed_t spacing_side = cons_spacing.value * vid.dup;
 
-		fixed_t console_animation_eased = Easing_OutCubic(console_animation, -background_height, 0);
-		fixed_t scrim_fade = Easing_OutCubic(console_animation, FRACUNIT * 10, FRACUNIT * 5) / FRACUNIT;
+		// Competent C programming.
+		fixed_t (*easing)(fixed_t, fixed_t, fixed_t) = GetCurrentEasingFunction();
+
+		fixed_t console_animation_eased = easing(console_animation, -background_height, 0);
+		fixed_t scrim_fade = easing(console_animation, FRACUNIT * 10 - 1, FRACUNIT * 5) / FRACUNIT;
 
 		// scrim
 		V_DrawFill(0, 0, vid.width, vid.height, 31 | V_NOSCALEPATCH | V_NOSCALESTART | (scrim_fade << V_ALPHASHIFT));
@@ -851,22 +886,24 @@ static void CON_DrawConsole(void)
 		V_DrawFill(spacing_side, console_animation_eased, vid.width - spacing_side * 2, background_height, GetConsoleBackgroundColor(cons_backcolor.value) | V_NOSCALEPATCH | V_NOSCALESTART | V_30TRANS);
 
 		// text
+		fontdef_t font = GetCurrentFont();
+
 		fixed_t text_scale = vid.meddup;
-		fixed_t text_spacing = (tny_font.linespacing - 2) * text_scale;
+		fixed_t text_spacing = (font.linespacing - 2) * text_scale;
 		fixed_t text_height = 8 * text_scale;
 
-		fixed_t background_padding = 6 * vid.dup;
+		fixed_t background_padding = (cons_spacing.value + 2) * vid.dup;
 		fixed_t text_x = spacing_side + background_padding, text_y = console_animation_eased + background_height - text_height - background_padding;
 
 		INT32 flags = V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH;
 
 		if (console_input.empty())
 		{
-			V_DrawThinString(text_x, text_y + (2 * text_scale), flags | V_40TRANS, "Type a command...");
+			V_DrawFontString(text_x, text_y + (2 * text_scale), flags | V_40TRANS, FRACUNIT, FRACUNIT, "Type a command...", font);
 		}
 		else
 		{
-			V_DrawThinString(text_x, text_y + (2 * text_scale), flags, console_input.c_str());
+			V_DrawFontString(text_x, text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, console_input.c_str(), font);
 		}
 
 		V_DrawThinString(text_x + V_FontStringWidth(console_input.c_str(), flags, tny_font), text_y + (2 * text_scale), flags, "|");
@@ -890,10 +927,12 @@ static void CON_DrawConsole(void)
 void CON_DrawHudlines(void)
 {
 	// text
+	fontdef_t font = GetCurrentFont();
+
 	fixed_t spacing_side = 4 * vid.dup;
 
 	fixed_t text_scale = vid.meddup;
-	fixed_t text_spacing = (tny_font.linespacing - 2) * text_scale;
+	fixed_t text_spacing = (font.linespacing - 2) * text_scale;
 	fixed_t text_height = 8 * text_scale;
 
 	fixed_t background_padding = 6 * vid.dup;
