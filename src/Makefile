@@ -355,6 +355,7 @@ endif
 endef
 
 $(eval $(call _recipe,c))
+$(eval $(call _recipe,cpp))
 $(eval $(call _recipe,s,$(asflags)))
 
 # compiling recipe template
