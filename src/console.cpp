@@ -197,6 +197,7 @@ void CON_ToggleOff(void)
 	Lock_state();
 
 	console_on = false;
+	I_SetTextInputMode(false);
 
 	CON_ClearHUD();
 
@@ -584,7 +585,7 @@ boolean CON_Responder(event_t *ev)
 	}
 	else if (ev->type == ev_text)
 	{
-		if (!consoletoggle)
+		if (!consoletoggle && console_on)
 		{
 			// goofy
 			console_input.insert(console_input_cursor.first, std::string((char *)(&key)));
