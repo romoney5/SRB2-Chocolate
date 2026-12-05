@@ -898,13 +898,11 @@ static fixed_t (*GetCurrentEasingFunction(void))(fixed_t, fixed_t, fixed_t)
 static void CON_DrawConsole(void)
 {
 	if (console_on)
-	{
-		console_animation = min(console_animation + renderdeltatics * cons_speed.value / 100, FRACUNIT);
-	}
+		console_animation += renderdeltatics * cons_speed.value / 100;
 	else
-	{
-		console_animation = max(console_animation - renderdeltatics * cons_speed.value / 72, 0);
-	}
+		console_animation -= renderdeltatics * cons_speed.value / 72;
+
+	console_animation = std::clamp(console_animation, 0, FRACUNIT);
 
 	if (console_animation > 0.f)
 	{
