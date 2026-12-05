@@ -633,13 +633,36 @@ boolean CON_Responder(event_t *ev)
 			console_input_cursor.second = console_input_cursor.first;
 
 			return true;
+		case 'a':
+		case 'A':
+			// select all
+			if (ctrldown)
+			{
+				console_input_cursor.second = 0;
+				console_input_cursor.first = console_input.length();
+			}
+
+			break;
 		case KEY_LEFTARROW:
 		case KEY_RIGHTARROW:
 			INT32 amount = key == KEY_LEFTARROW ? -1 : 1;
+			
+			// snap to the start/end of the selection
+			if (!shiftdown && console_input_cursor.first != console_input_cursor.second)
+			{
+				console_input_cursor.first = key == KEY_LEFTARROW ? min(console_input_cursor.first, console_input_cursor.second)
+					: max(console_input_cursor.first, console_input_cursor.second);
+			}
+			else
+			{
+				console_input_cursor.first += amount;
+				console_input_cursor.first = std::clamp(console_input_cursor.first, 0, (int)console_input.length());
+			}
 
-			console_input_cursor.first += amount;
-			console_input_cursor.first = std::clamp(console_input_cursor.first, 0, (int)console_input.length());
-			console_input_cursor.second = console_input_cursor.first;
+			if (!shiftdown)
+			{
+				console_input_cursor.second = console_input_cursor.first;
+			}
 
 			break;
 		}
@@ -943,7 +966,19 @@ static void CON_DrawConsole(void)
 
 		// cursor
 		std::string cut = console_input.substr(0, console_input_cursor.first);
-		V_DrawFontString(text_x + V_FontStringWidth(cut.c_str(), flags, font), text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, "|", font);
+		INT32 cut_position = V_FontStringWidth(cut.c_str(), flags, font);
+
+		// selection box
+		if (console_input_cursor.first != console_input_cursor.second)
+		{
+			std::string cut_tail = console_input.substr(0, console_input_cursor.second);
+			INT32 cut_tail_position = V_FontStringWidth(cut_tail.c_str(), flags, font);
+
+
+			V_DrawFill(text_x + min(cut_position, cut_tail_position), text_y, abs(cut_tail_position - cut_position), text_spacing, cv_menubgcolor.value | V_NOSCALEPATCH | V_NOSCALESTART | V_TRANSLUCENT);
+		}
+
+		V_DrawFontString(text_x + cut_position, text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, "|", font);
 
 		for (std::string line : console_log)
 		{
