@@ -84,7 +84,8 @@ UINT32 con_scalefactor;            // text size scale factor
 
 // hold 32 last lines of input for history
 #define CON_MAXPROMPTCHARS 256
-#define CON_PROMPTCHAR '$'
+#define CON_PROMPTCHAR "\x86" "$" "\x80"
+#define CON_PROMPTCHAR_LENGTH 3
 
 static char inputlines[32][CON_MAXPROMPTCHARS]; // hold last 32 prompt lines
 
@@ -647,7 +648,7 @@ boolean CON_Responder(event_t *ev)
 			COM_BufAddText(console_input.c_str());
 			COM_BufAddText("\n");
 
-			CONS_Printf("\x86""%c""\x80""%s\n", CON_PROMPTCHAR, console_input.c_str());
+			CONS_Printf("%s%s\n", CON_PROMPTCHAR, console_input.c_str());
 
 			console_input.clear();
 
@@ -1012,27 +1013,30 @@ static void CON_DrawConsole(void)
 
 		INT32 flags = V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH;
 
+		std::string display_input = CON_PROMPTCHAR + console_input;
+		std::string display_placeholder = CON_PROMPTCHAR "Type a command...";
+
 		if (console_input.empty())
 		{
-			V_DrawFontString(text_x, text_y + (2 * text_scale), flags | V_40TRANS, FRACUNIT, FRACUNIT, "Type a command...", font);
+			V_DrawFontString(text_x, text_y + (2 * text_scale), flags | V_40TRANS, FRACUNIT, FRACUNIT, display_placeholder.c_str(), font);
 		}
 		else
 		{
-			V_DrawFontString(text_x, text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, console_input.c_str(), font);
+			V_DrawFontString(text_x, text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, display_input.c_str(), font);
 		}
 
 		// cursor
-		std::string cut = console_input.substr(0, console_input_cursor.first);
+		std::string cut = display_input.substr(0, console_input_cursor.first + CON_PROMPTCHAR_LENGTH);
 		INT32 cut_position = V_FontStringWidth(cut.c_str(), flags, font);
 
 		// selection box
 		if (console_input_cursor.first != console_input_cursor.second)
 		{
-			std::string cut_tail = console_input.substr(0, console_input_cursor.second);
+			std::string cut_tail = display_input.substr(0, console_input_cursor.second + CON_PROMPTCHAR_LENGTH);
 			INT32 cut_tail_position = V_FontStringWidth(cut_tail.c_str(), flags, font);
 
 
-			V_DrawFill(text_x + min(cut_position, cut_tail_position), text_y, abs(cut_tail_position - cut_position), text_spacing, cv_menubgcolor.value | V_NOSCALEPATCH | V_NOSCALESTART | V_TRANSLUCENT);
+			V_DrawFill(text_x + min(cut_position, cut_tail_position), text_y, CON_PROMPTCHAR_LENGTH + abs(cut_tail_position - cut_position), text_spacing, cv_menubgcolor.value | V_NOSCALEPATCH | V_NOSCALESTART | V_TRANSLUCENT);
 		}
 
 		V_DrawFontString(text_x + cut_position, text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, "|", font);
