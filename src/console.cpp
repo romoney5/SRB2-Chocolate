@@ -522,6 +522,23 @@ void CON_StopRefresh(void)
 // ----
 //
 
+static boolean Selection_Delete(void)
+{
+	if (console_input_cursor.first != console_input_cursor.second)
+	{
+		INT32 start = min(console_input_cursor.first, console_input_cursor.second);
+		INT32 end = max(console_input_cursor.first, console_input_cursor.second);
+
+		console_input.erase(start, end - start);
+
+		console_input_cursor.first = console_input_cursor.second = start;
+
+		return true;
+	}
+	
+	return false;
+}
+
 // Handles console key input
 //
 boolean CON_Responder(event_t *ev)
@@ -609,8 +626,13 @@ boolean CON_Responder(event_t *ev)
 			// backspace
 			if (console_input_cursor.first > 0)
 			{
+				if (Selection_Delete())
+					return true;
+
 				console_input.erase(console_input_cursor.first - 1, 1);
 				console_input_cursor.first--;
+
+				console_input_cursor.second = console_input_cursor.first;
 
 				return true;
 			}
@@ -633,8 +655,7 @@ boolean CON_Responder(event_t *ev)
 			console_input_cursor.second = console_input_cursor.first;
 
 			return true;
-		case 'a':
-		case 'A':
+		case 'a': case 'A':
 			// select all
 			if (ctrldown)
 			{
@@ -643,8 +664,44 @@ boolean CON_Responder(event_t *ev)
 			}
 
 			break;
-		case KEY_LEFTARROW:
-		case KEY_RIGHTARROW:
+		case 'c': case 'C':
+		case 'x': case 'X':
+			// copy/cut
+			if (ctrldown)
+			{
+				INT32 start = min(console_input_cursor.first, console_input_cursor.second);
+				INT32 end = max(console_input_cursor.first, console_input_cursor.second);
+
+				std::string cut = console_input.substr(start, end - start);
+
+				I_ClipboardCopy(cut.c_str(), cut.length());
+
+				if (key == 'x' || key == 'X')
+				{
+					Selection_Delete();
+				}
+			}
+
+			break;
+		case 'v': case 'V':
+			// paste
+			if (ctrldown)
+			{
+				const char *pasted = I_ClipboardPaste();
+
+				if (pasted)
+				{
+					Selection_Delete();
+
+					console_input.insert(console_input_cursor.first, pasted);
+
+					console_input_cursor.first += strlen(pasted);
+					console_input_cursor.second = console_input_cursor.first;
+				}
+			}
+
+			break;
+		case KEY_LEFTARROW: case KEY_RIGHTARROW:
 			INT32 amount = key == KEY_LEFTARROW ? -1 : 1;
 			
 			// snap to the start/end of the selection
