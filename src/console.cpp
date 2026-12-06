@@ -75,7 +75,7 @@ boolean console_on;  // console prompt is ready
 // notice: input does NOT include the "$" at the start of the line. - 11/3/16
 
 // protos.
-static void CON_DrawBackpic(void);
+// static void CON_DrawBackpic(void);
 
 //======================================================================
 //                   CONSOLE VARS AND COMMANDS
