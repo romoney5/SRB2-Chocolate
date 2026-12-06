@@ -14,6 +14,10 @@
 #include <unistd.h>
 #endif
 
+#include <vector>
+#include <string>
+#include <algorithm>
+
 extern "C"
 {
 #include "doomdef.h"
@@ -46,10 +50,6 @@ extern "C"
 #include "hardware/hw_main.h"
 #endif
 }
-
-#include <vector>
-#include <string>
-#include <algorithm>
 
 #define MAXHUDLINES 20
 
