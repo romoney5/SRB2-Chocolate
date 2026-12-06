@@ -26,7 +26,7 @@ packet versions.
 If you change the struct or the meaning of a field
 therein, increment this number.
 */
-#define PACKETVERSION 6
+#define PACKETVERSION 7
 
 // Network play related stuff.
 // There is a data struct that stores network
