@@ -25,7 +25,7 @@ jobs:
             echo -e "\e[0Ksection_end:`date +%s`:apt_toolchain\r\e[0K"
             # make
             echo -e "\e[0Ksection_start:`date +%s`:make[collapsed=false]\r\e[0KCompiling SRB2"
-            make --directory=src --keep-going MINGW=1 SDL=1 || make --directory=src --keep-going MINGW=1 SDL=1
+            make --directory=src --keep-going MINGW=1 SDL=1 HAVE_LIBAV=1 || make --directory=src --keep-going MINGW=1 SDL=1 HAVE_LIBAV=1
             # make
             echo -e "\e[0Ksection_end:`date +%s`:make\r\e[0K"
       - uses: actions/upload-artifact@v4
