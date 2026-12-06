@@ -83,6 +83,7 @@
 #include "../lua_libs.h"
 #include "../lua_hook.h"
 
+#include "../movie_decode.h"
 #include "sdlmain.h"
 
 #include "../netcode/tic_command.h" // simulated_lag
@@ -1553,6 +1554,9 @@ boolean VID_CheckRenderer(void)
 #endif
 
 		vid.change.renderer = -1;
+
+		if (activemovie)
+			MovieDecode_SetImageFormat(activemovie, (rendermode == render_soft));
 	}
 
 	if (SDLSetMode(vid.width, vid.height, USE_FULLSCREEN, vid.change.set != VID_RESOLUTION_RESIZED_WINDOW) == SDL_FALSE)

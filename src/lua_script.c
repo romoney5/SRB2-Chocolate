@@ -71,6 +71,9 @@ static lua_CFunction liblist[] = {
 	LUA_QuaternionLib, // quaternions
 	LUA_BanpyuraLib, // banpyura-specific functions
 	LUA_HTTPLib, // http library from srb2 ax
+	#ifdef HAVE_LIBAV
+		LUA_MovieLib, // movie
+	#endif
 	NULL
 };
 
