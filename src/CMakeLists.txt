@@ -344,6 +344,11 @@ target_compile_options(SRB2SDL2 PRIVATE
 		# All warnings at and before Visual Studio 2019 RTM
 		# https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warnings-by-compiler-version?view=msvc-170
 		/Wv:19.20.27004.0
+		# romoney5: disable warnings found in the original msvc project
+		/wd4244
+		/wd4267
+		/wd4146
+		/wd4996
 	>
 
 	# C++, GNU, Clang and Apple Clang
@@ -355,8 +360,12 @@ target_compile_options(SRB2SDL2 PRIVATE
 	>
 
 	# C++, MSVC
-	$<$<AND:$<COMPILE_LANGUAGE:C>,$<C_COMPILER_ID:MSVC>>:
+	$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<C_COMPILER_ID:MSVC>>:
 		/Wv:19.20.27004.0
+		/wd4244
+		/wd4267
+		/wd4146
+		/wd4996
 	>
 )
 if(SRB2_CONFIG_ERRORMODE)
