@@ -61,45 +61,21 @@ I_mutex con_mutex;
 static boolean con_started = false; // console has been initialised
 	   boolean con_startup = false; // true at game startup
 	   boolean con_refresh = false; // screen needs refreshing
-static boolean con_forcepic = true; // at startup toggle console translucency when first off
-
-static tic_t con_tick; // console ticker for blinking prompt cursor
-						// con_scrollup should use time (currenttime - lasttime)..
 
 static boolean consoletoggle; // true when console key pushed, ticker will handle
 boolean console_on;  // console prompt is ready
 
 // console text output
-static char *con_line;          // console text output current line
-static size_t con_cx;           // cursor position in current line
-static size_t con_cy;           // cursor line number in con_buffer, is always
-								// increasing, and wrapped around in the text
-								// buffer using modulo.
-
-static size_t con_totallines;      // lines of console text into the console buffer
-static size_t con_width;           // columns of chars, depend on vid mode width
-
-static size_t con_scrollup;        // how many rows of text to scroll up (pgup/pgdn)
-UINT32 con_scalefactor;            // text size scale factor
 
 // hold 32 last lines of input for history
 #define CON_MAXPROMPTCHARS 256
 #define CON_PROMPTCHAR "\x86" "$" "\x80"
 #define CON_PROMPTCHAR_LENGTH 3
 
-static char inputlines[32][CON_MAXPROMPTCHARS]; // hold last 32 prompt lines
-
-static INT32 inputline;    // current input line number
-static INT32 inputhist;    // line number of history input line to restore
-static size_t input_cur; // position of cursor in line
-static size_t input_sel; // position of selection marker (I.E.: anything between this and input_cur is "selected")
-static size_t input_len; // length of current line, used to bound cursor and such
 // notice: input does NOT include the "$" at the start of the line. - 11/3/16
 
 // protos.
 static void CON_DrawBackpic(void);
-static void CONS_height_Change(void);
-static void CONS_hudlines_Change(void);
 
 //======================================================================
 //                   CONSOLE VARS AND COMMANDS
@@ -306,7 +282,6 @@ static UINT8 promptbgcolor = UINT8_MAX;
 static UINT8 GetConsoleBackgroundColor(INT32 color)
 {
 	UINT8 palindex;
-	INT32 shift = 6;
 
 	switch (color)
 	{
@@ -314,22 +289,22 @@ static UINT8 GetConsoleBackgroundColor(INT32 color)
 	case 1:		palindex = 31;	break; 	// Black
 	case 2:		palindex = 251;	break;	// Sepia
 	case 3:		palindex = 239;	break; 	// Brown
-	case 4:		palindex = 215; shift = 7; 	break; 	// Pink
-	case 5:		palindex = 37; shift = 7;	break; 	// Raspberry
-	case 6:		palindex = 47; shift = 7;	break; 	// Red
-	case 7:		palindex = 53;	shift = 7;	break;	// Creamsicle
+	case 4:		palindex = 215; break; 	// Pink
+	case 5:		palindex = 37;	break; 	// Raspberry
+	case 6:		palindex = 47;	break; 	// Red
+	case 7:		palindex = 53;	break;	// Creamsicle
 	case 8:		palindex = 63;	break; 	// Orange
-	case 9:		palindex = 56; shift = 7;	break; 	// Gold
-	case 10:	palindex = 79; shift = 7;	break; 	// Yellow
-	case 11:	palindex = 119; shift = 7; 	break; 	// Emerald
+	case 9:		palindex = 56;	break; 	// Gold
+	case 10:	palindex = 79;	break; 	// Yellow
+	case 11:	palindex = 119; break; 	// Emerald
 	case 12:	palindex = 111;	break; 	// Green
-	case 13:	palindex = 136;	shift = 7; break; 	// Cyan
-	case 14:	palindex = 175; shift = 7;	break; 	// Steel
-	case 15:	palindex = 166;	shift = 7; 	break; 	// Periwinkle
+	case 13:	palindex = 136;	break; 	// Cyan
+	case 14:	palindex = 175; break; 	// Steel
+	case 15:	palindex = 166;	break; 	// Periwinkle
 	case 16:	palindex = 159;	break; 	// Blue
-	case 17:	palindex = 187; shift = 7; 	break; 	// Purple
-	case 18:	palindex = 199; shift = 7; 	break; 	// Lavender
-	case 19:	palindex = 15; shift = 7;	break; 	// Gray
+	case 17:	palindex = 187; break; 	// Purple
+	case 18:	palindex = 199; break; 	// Lavender
+	case 19:	palindex = 15;	break; 	// Gray
 		// Default green
 	default:	palindex = 111; break;
 	}
@@ -337,7 +312,7 @@ static UINT8 GetConsoleBackgroundColor(INT32 color)
 	return palindex;
 }
 
-void CON_SetupBackColormapEx(INT32 color, boolean prompt)
+void CON_SetupBackColormapEx(INT32 color)
 {
 	UINT16 i, palsum;
 	UINT8 j, palindex;
@@ -370,7 +345,7 @@ void CON_SetupBackColormapEx(INT32 color, boolean prompt)
 
 void CON_SetupBackColormap(void)
 {
-	CON_SetupBackColormapEx(1, true); // default to gray
+	CON_SetupBackColormapEx(1); // default to gray
 }
 
 static void CON_SetupColormaps(void)
@@ -457,13 +432,6 @@ void CON_Init(void)
 	for (i = 0; i < NUMINPUTS; i++)
 		bindtable[i] = NULL;
 
-	Lock_state();
-
-	// make sure it is ready for the loading screen
-	con_width = 0;
-
-	Unlock_state();
-
 	CON_SetupColormaps();
 
 	// register our commands
@@ -544,9 +512,6 @@ static boolean Selection_Delete(void)
 //
 boolean CON_Responder(event_t *ev)
 {
-	static INT32 skips;
-
-	const char *cmd = NULL;
 	INT32 key;
 
 	if (chat_on)
@@ -771,7 +736,7 @@ static void CON_Print(char *msg)
 			// just in case it's not fully registered
 			hud_log.back().second = default_time;
 
-			if (hud_log.size() > cons_hudlines.value + 1)
+			if ((INT32)hud_log.size() > cons_hudlines.value + 1)
 			{
 				hud_log.erase(hud_log.begin());
 			}
@@ -912,6 +877,8 @@ void CONS_Debug(INT32 debugflags, const char *fmt, ...)
 //======================================================================
 
 // Lactozilla: Draws the console's background picture.
+// romoney5: unused until i re-add picture support
+/*
 static void CON_DrawBackpic(void)
 {
 	patch_t *con_backpic;
@@ -942,6 +909,7 @@ static void CON_DrawBackpic(void)
 	// Unlock the cached patch.
 	W_UnlockCachedPatch(con_backpic);
 }
+*/
 
 static fixed_t console_animation = 0;
 
@@ -1059,7 +1027,7 @@ static void CON_DrawConsole(void)
 	}
 }
 
-void CON_DrawHudlines(void)
+static void CON_DrawHudlines(void)
 {
 	// text
 	fontdef_t font = GetCurrentFont();
@@ -1068,9 +1036,7 @@ void CON_DrawHudlines(void)
 
 	fixed_t text_scale = vid.meddup;
 	fixed_t text_spacing = (font.linespacing - 2) * text_scale;
-	fixed_t text_height = 8 * text_scale;
 
-	fixed_t background_padding = 6 * vid.dup;
 	fixed_t text_x = spacing_side, text_y = spacing_side;
 
 	auto i = hud_log.begin();

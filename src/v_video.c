@@ -1686,7 +1686,7 @@ void V_DrawPromptBack(INT32 boxheight, INT32 color)
 	}
 #endif
 
-	CON_SetupBackColormapEx(color, true);
+	CON_SetupBackColormapEx(color);
 
 	// heavily simplified -- we don't need to know x or y position,
 	// just the start and stop positions

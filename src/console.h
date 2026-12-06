@@ -31,9 +31,6 @@ extern boolean con_refresh;
 
 extern boolean console_on;
 
-// console text scale factor
-extern UINT32 con_scalefactor;
-
 extern consvar_t cons_backcolor;
 
 extern UINT8 *yellowmap, *magentamap, *lgreenmap, *bluemap, *graymap, *redmap, *orangemap, *skymap, *purplemap, *aquamap, *peridotmap, *azuremap, *brownmap, *rosymap, *invertmap;
@@ -41,7 +38,7 @@ extern UINT8 *yellowmap, *magentamap, *lgreenmap, *bluemap, *graymap, *redmap, *
 // Console bg color (auto updated to match)
 extern UINT8 *promptbgmap;
 
-void CON_SetupBackColormapEx(INT32 color, boolean prompt);
+void CON_SetupBackColormapEx(INT32 color);
 void CON_SetupBackColormap(void);
 void CON_ClearHUD(void); // clear heads up messages
 
