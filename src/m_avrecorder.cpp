@@ -21,6 +21,8 @@
 #include "m_avrecorder.hpp"
 #include "media/options.hpp"
 
+extern "C" {
+
 #include "command.h"
 #include "i_sound.h"
 #include "m_avrecorder.h"
@@ -28,6 +30,13 @@
 #include "screen.h"	  // vid global
 #include "st_stuff.h" // st_palette
 #include "v_video.h"  // pLocalPalette
+
+}
+
+#ifdef min
+#undef min
+#undef max
+#endif
 
 using namespace srb2::media;
 
@@ -121,8 +130,8 @@ static AVRecorder::Config configure()
 
 	auto basex = [&v](int scale)
 	{
-		v.width = vid.width / vid.dupx * scale;
-		v.height = vid.height / vid.dupy * scale;
+		v.width = vid.width / vid.dup * scale;
+		v.height = vid.height / vid.dup * scale;
 	};
 
 	switch (cv_movie_resolution.value)
@@ -145,8 +154,8 @@ static AVRecorder::Config configure()
 		break;
 
 	case Res::kWindow:
-		v.width = vid.realwidth;
-		v.height = vid.realheight;
+		v.width = vid.width;
+		v.height = vid.height;
 		break;
 
 	case Res::kCustom:

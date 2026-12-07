@@ -17,7 +17,11 @@
 #include <unordered_map>
 #include <vector>
 
+extern "C" {
+
 #include "../command.h"
+
+}
 
 namespace srb2::media
 {

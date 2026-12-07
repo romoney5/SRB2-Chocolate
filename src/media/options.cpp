@@ -14,7 +14,13 @@
 #include <format>
 
 #include "../cxxutil.hpp"
+
+extern "C" {
+
 #include "../m_fixed.h"
+
+}
+
 #include "options.hpp"
 
 using namespace srb2::media;

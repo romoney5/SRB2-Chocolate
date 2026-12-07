@@ -17,8 +17,14 @@
 #include <utility>
 
 #include "../cxxutil.hpp"
+
+extern "C" {
+
 #include "../i_time.h"
 #include "../m_fixed.h"
+
+}
+
 #include "avrecorder_impl.hpp"
 #include "webm_container.hpp"
 

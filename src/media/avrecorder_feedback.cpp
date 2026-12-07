@@ -16,7 +16,11 @@
 #include "../cxxutil.hpp"
 #include "avrecorder_impl.hpp"
 
+extern "C" {
+
 #include "../v_video.h"
+
+}
 
 using namespace srb2::media;
 
