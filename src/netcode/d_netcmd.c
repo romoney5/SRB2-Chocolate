@@ -743,6 +743,9 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_moviemode);
 	CV_RegisterVar(&cv_movie_option);
 	CV_RegisterVar(&cv_movie_folder);
+	CV_RegisterVar(&cv_movie_size);
+	CV_RegisterVar(&cv_movie_duration);
+	CV_RegisterVar(&cv_movie_rolling);
 	M_AVRecorder_AddCommands();
 	// PNG variables
 	CV_RegisterVar(&cv_zlib_level);

@@ -32,8 +32,6 @@ const char *M_AVRecorder_GetCurrentFormat(void);
 
 void M_AVRecorder_PrintCurrentConfiguration(void);
 
-void M_AVRecorder_DrawFrameRate(void);
-
 float M_AVRecorder_GetSize(void);
 
 INT32 M_AVRecorder_GetFrames(void);
@@ -45,13 +43,10 @@ void M_AVRecorder_CopyOpenGLScreen(void);
 void M_AVRecorder_RecordAudio(INT16 *stream, int len);
 
 extern consvar_t
-	cv_movie_custom_resolution,
-	cv_movie_duration,
-	cv_movie_fps,
-	cv_movie_resolution,
-	cv_movie_showfps,
-	cv_movie_size,
-	cv_movie_sound;
+	cv_webm_custom_resolution,
+	cv_webm_fps,
+	cv_webm_resolution,
+	cv_webm_sound;
 
 #ifdef __cplusplus
 }; // extern "C"

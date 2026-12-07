@@ -114,6 +114,14 @@ consvar_t cv_moviemode = CVAR_INIT ("moviemode_mode", "WebM", CV_SAVE|CV_CALL, m
 consvar_t cv_movie_option = CVAR_INIT ("movie_option", "Default", CV_SAVE|CV_CALL, screenshot_cons_t, Moviemode_option_Onchange);
 consvar_t cv_movie_folder = CVAR_INIT ("movie_folder", "", CV_SAVE, NULL, NULL);
 
+static CV_PossibleValue_t movie_limit_cons_t[] = { {1, "MIN"}, {INT32_MAX, "MAX"}, {0, "Unlimited"}, {0, NULL} };
+
+// reflects discord's size limit
+consvar_t cv_movie_size = CVAR_INIT("movie_size", "20", CV_SAVE | CV_CLIENT | CV_FLOAT, movie_limit_cons_t, NULL);
+consvar_t cv_movie_rolling = CVAR_INIT("movie_rolling", "Off", CV_SAVE | CV_CLIENT, CV_OnOff, NULL);
+
+consvar_t cv_movie_duration = CVAR_INIT("movie_duration", "Unlimited", CV_SAVE | CV_FLOAT, movie_limit_cons_t, NULL);
+
 static CV_PossibleValue_t zlib_mem_level_t[] = {
 	{1, "(Min Memory) 1"},
 	{2, "2"}, {3, "3"}, {4, "4"}, {5, "5"}, {6, "6"}, {7, "7"},
@@ -1522,18 +1530,19 @@ void M_SaveFrame(void)
 
 	movieframesrecorded++;
 
-	// size cap
-	if (cv_gif_maxsize.value)
+	// size and duration cap
+	if (moviemode != MM_AVRECORDER)
 	{
 		float cur_size = M_GetMovieSize();
 		float diff = (cur_size - old_size) * 8;
 
-		if (cur_size >= cv_gif_maxsize.value - diff)
+		if ((cv_movie_size.value && cur_size >= FixedToFloat(cv_movie_size.value) - diff)
+			|| (cv_movie_duration.value && M_GetMovieFrames() >= (cv_movie_duration.value * TICRATE / FRACUNIT)))
 		{
 			M_StopMovie();
 
 			// re-record
-			if (cv_gif_rolling.value)
+			if (cv_movie_rolling.value)
 				M_StartMovie();
 		}
 	}

@@ -27,6 +27,7 @@ extern "C" {
 #include "i_sound.h"
 #include "m_avrecorder.h"
 #include "m_fixed.h"
+#include "m_misc.h"   // movie cap cvars
 #include "screen.h"	  // vid global
 #include "st_stuff.h" // st_palette
 #include "v_video.h"  // pLocalPalette
@@ -59,12 +60,12 @@ enum : int32_t
 	kBase2x,
 	kBase4x,
 	kWindow, // window size (monitor in fullscreen), vid.realwidth
-	kCustom, // movie_custom_resolution
+	kCustom, // webm_custom_resolution
 };
 
 }; // namespace Res
 
-CV_PossibleValue_t movie_resolution_cons_t[] = {
+CV_PossibleValue_t webm_resolution_cons_t[] = {
 	{Res::kGame, "Native"},
 	{Res::kBase, "Small"},
 	{Res::kBase2x, "Medium"},
@@ -73,32 +74,23 @@ CV_PossibleValue_t movie_resolution_cons_t[] = {
 	{Res::kCustom, "Custom"},
 	{0, NULL}};
 
-CV_PossibleValue_t movie_limit_cons_t[] = {{1, "MIN"}, {INT32_MAX, "MAX"}, {0, "Unlimited"}, {0, NULL}};
-
 }; // namespace
 
-consvar_t cv_movie_resolution = CVAR_INIT("movie_resolution", "Medium", CV_SAVE, movie_resolution_cons_t, NULL);
-consvar_t cv_movie_custom_resolution = CVAR_INIT("movie_custom_resolution", "640x400", CV_SAVE, NULL, NULL);
+consvar_t cv_webm_resolution = CVAR_INIT("webm_resolution", "Medium", CV_SAVE, webm_resolution_cons_t, NULL);
+consvar_t cv_webm_custom_resolution = CVAR_INIT("webm_custom_resolution", "640x400", CV_SAVE, NULL, NULL);
 
-consvar_t cv_movie_fps = CVAR_INIT("movie_fps", "60", CV_SAVE, CV_Natural, NULL);
-consvar_t cv_movie_showfps = CVAR_INIT("movie_showfps", "Yes", CV_SAVE, CV_YesNo, NULL);
+consvar_t cv_webm_fps = CVAR_INIT("webm_fps", "60", CV_SAVE, CV_Natural, NULL);
 
-consvar_t cv_movie_sound = CVAR_INIT("movie_sound", "On", CV_SAVE, CV_OnOff, NULL);
-
-consvar_t cv_movie_duration = CVAR_INIT("movie_duration", "Unlimited", CV_SAVE | CV_FLOAT, movie_limit_cons_t, NULL);
-consvar_t cv_movie_size = CVAR_INIT("movie_size", "8.0", CV_SAVE | CV_FLOAT, movie_limit_cons_t, NULL);
+consvar_t cv_webm_sound = CVAR_INIT("webm_sound", "On", CV_SAVE, CV_OnOff, NULL);
 
 std::shared_ptr<AVRecorder> g_av_recorder;
 
 void M_AVRecorder_AddCommands(void)
 {
-	CV_RegisterVar(&cv_movie_custom_resolution);
-	CV_RegisterVar(&cv_movie_duration);
-	CV_RegisterVar(&cv_movie_fps);
-	CV_RegisterVar(&cv_movie_resolution);
-	CV_RegisterVar(&cv_movie_showfps);
-	CV_RegisterVar(&cv_movie_size);
-	CV_RegisterVar(&cv_movie_sound);
+	CV_RegisterVar(&cv_webm_custom_resolution);
+	CV_RegisterVar(&cv_webm_fps);
+	CV_RegisterVar(&cv_webm_resolution);
+	CV_RegisterVar(&cv_webm_sound);
 
 	srb2::media::Options::register_all();
 }
@@ -117,7 +109,7 @@ static AVRecorder::Config configure()
 		cfg.max_size = FixedToFloat(cv_movie_size.value) * 1024 * 1024;
 	}
 
-	if (sound_started && cv_movie_sound.value)
+	if (sound_started && cv_webm_sound.value)
 	{
 		cfg.audio = {
 			.sample_rate = 44100,
@@ -125,7 +117,7 @@ static AVRecorder::Config configure()
 	}
 
 	cfg.video = {
-		.frame_rate = cv_movie_fps.value,
+		.frame_rate = cv_webm_fps.value,
 	};
 
 	AVRecorder::Config::Video& v = *cfg.video;
@@ -136,7 +128,7 @@ static AVRecorder::Config configure()
 		v.height = vid.height / vid.dup * scale;
 	};
 
-	switch (cv_movie_resolution.value)
+	switch (cv_webm_resolution.value)
 	{
 	case Res::kGame:
 		v.width = vid.width;
@@ -161,11 +153,11 @@ static AVRecorder::Config configure()
 		break;
 
 	case Res::kCustom:
-		if (sscanf(cv_movie_custom_resolution.string, "%dx%d", &v.width, &v.height) != 2)
+		if (sscanf(cv_webm_custom_resolution.string, "%dx%d", &v.width, &v.height) != 2)
 		{
 			throw std::invalid_argument(std::format(
-				"Bad movie_custom_resolution '{}', should be <width>x<height> (e.g. 640x400)",
-				cv_movie_custom_resolution.string
+				"Bad webm_custom_resolution '{}', should be <width>x<height> (e.g. 640x400)",
+				cv_webm_custom_resolution.string
 			));
 		}
 		break;
@@ -229,16 +221,6 @@ boolean M_AVRecorder_IsExpired(void)
 	SRB2_ASSERT(g_av_recorder != nullptr);
 
 	return g_av_recorder->invalid();
-}
-
-void M_AVRecorder_DrawFrameRate(void)
-{
-	if (!cv_movie_showfps.value || !g_av_recorder)
-	{
-		return;
-	}
-
-	g_av_recorder->draw_statistics();
 }
 
 

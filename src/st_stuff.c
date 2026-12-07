@@ -2974,8 +2974,11 @@ void ST_MovieInfoDrawer(void)
 	const char *type = MovieType(moviemode);
 	INT32 type_color = (frames % type_duration < type_duration / 2) ? V_REDMAP : 0;
 
-	INT32 warning_cap = cv_gif_maxsize.value - 2;
-	boolean near_cap = (warning_cap > 0 && size >= warning_cap);
+	float size_warning_cap = FixedToFloat(cv_movie_size.value) - 2.0;
+	float duration_warning_cap = FixedToFloat(cv_movie_duration.value) - 2.0;
+
+	boolean near_cap = (size_warning_cap > 0 && size >= size_warning_cap) ||
+		(duration_warning_cap > 0 && frames >= (duration_warning_cap * TICRATE));
 
 	// draw the movie type
 	V_DrawThinString(x, y, type_color | flags, type);
