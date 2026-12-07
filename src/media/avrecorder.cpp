@@ -216,8 +216,8 @@ void AVRecorder::push_audio_samples(audio_buffer_t buffer)
 		return;
 	}
 
-	using T = const float;
-	std::span<T> p(reinterpret_cast<T*>(buffer.data()), buffer.size() * 2); // 2 channels
+	using T = const INT16;
+	std::span<T> p(reinterpret_cast<T*>(buffer.data()), buffer.size() * 2 / 2); // 2 channels
 
 	std::copy(p.begin(), p.end(), std::back_inserter(q.vec_));
 

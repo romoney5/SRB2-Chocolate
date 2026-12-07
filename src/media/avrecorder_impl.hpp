@@ -47,7 +47,7 @@ public:
 		template <typename _>
 		struct Traits<AudioEncoder, _>
 		{
-			using frame_type = float;
+			using frame_type = INT16;
 		};
 
 		template <typename _>

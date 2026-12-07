@@ -41,6 +41,8 @@
 #include "../z_zone.h"
 #include "../byteptr.h"
 
+#include "../m_avrecorder.h"
+
 #ifdef _MSC_VER
 #pragma warning(disable : 4214 4244)
 #endif
@@ -265,6 +267,15 @@ static const char* get_zlib_error(int zErr)
 /// Audio System
 /// ------------------------
 
+// Lactozilla: The native MIDI output is not affected by the postmix processor
+// (at least not on Windows) because the synth output isn't coming from SRB2.
+static void mix_audioencoder(int channel, void *stream, int len, void *udata)
+{
+	(void)channel;
+	(void)udata;
+	M_AVRecorder_RecordAudio((INT16 *)stream, len);
+}
+
 void I_StartupSound(void)
 {
 	//I_Assert(!sound_started);
@@ -330,6 +341,9 @@ void I_StartupSound(void)
 	sound_started = true;
 	songpaused = false;
 	Mix_AllocateChannels(256);
+
+	// romoney5: feeds data into the audio encoder
+	Mix_RegisterEffect(MIX_CHANNEL_POST, mix_audioencoder, NULL, NULL);
 }
 
 void I_ShutdownSound(void)

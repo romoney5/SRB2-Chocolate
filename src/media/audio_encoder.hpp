@@ -20,7 +20,7 @@ namespace srb2::media
 class AudioEncoder : virtual public MediaEncoder
 {
 public:
-	using sample_buffer_t = std::span<const float>;
+	using sample_buffer_t = std::span<const INT16>;
 
 	struct Config
 	{

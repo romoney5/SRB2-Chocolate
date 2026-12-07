@@ -19,7 +19,7 @@ namespace srb2::audio
 template <size_t C>
 struct Sample
 {
-	std::array<float, C> amplitudes;
+	std::array<INT16, C> amplitudes;
 
 	constexpr Sample& operator+=(const Sample& rhs) noexcept
 	{

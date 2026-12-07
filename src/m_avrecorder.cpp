@@ -317,3 +317,9 @@ void M_AVRecorder_CopyOpenGLScreen(void)
 
 	free(linear);
 }
+
+void M_AVRecorder_RecordAudio(INT16 *stream, int len)
+{
+	if (g_av_recorder)
+		g_av_recorder->push_audio_samples(std::span{ (srb2::audio::Sample<2> *)stream, (size_t)len / 2 });
+}

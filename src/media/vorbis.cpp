@@ -112,8 +112,8 @@ void VorbisEncoder::analyse(sample_buffer_t in)
 	{
 		auto s = in.subspan(i * ch, ch);
 
-		fv[0][i] = s[0];
-		fv[1][i] = s[1];
+		fv[0][i] = s[0] / 32768.f;
+		fv[1][i] = s[1] / 32768.f;
 	}
 
 	// automatically handles end of stream if n = 0

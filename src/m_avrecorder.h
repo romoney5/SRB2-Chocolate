@@ -42,6 +42,8 @@ void M_AVRecorder_CopySoftwareScreen(void);
 
 void M_AVRecorder_CopyOpenGLScreen(void);
 
+void M_AVRecorder_RecordAudio(INT16 *stream, int len);
+
 extern consvar_t
 	cv_movie_custom_resolution,
 	cv_movie_duration,
