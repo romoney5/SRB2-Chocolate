@@ -11,7 +11,7 @@
 #include <sstream>
 #include <string>
 
-#include <fmt/format.h>
+#include <format>
 
 #include "../cxxutil.hpp"
 #include "avrecorder_impl.hpp"
@@ -38,7 +38,7 @@ void Impl::container_dtor_handler(const MediaContainer& container) const
 
 	if (max_size_ && container.size() > *max_size_)
 	{
-		const std::string line = fmt::format(
+		const std::string line = std::format(
 			"Video size has exceeded limit {} > {} ({}%)."
 			" This should not happen, please report this bug.\n",
 			container.size(),
@@ -52,18 +52,18 @@ void Impl::container_dtor_handler(const MediaContainer& container) const
 	std::ostringstream msg;
 
 	msg << "Video saved: " << std::filesystem::path(container.file_name()).filename().string()
-		<< fmt::format(" ({:.2f}", container.size() / kMb);
+		<< std::format(" ({:.2f}", container.size() / kMb);
 
 	if (max_size_)
 	{
-		msg << fmt::format("/{:.2f}", *max_size_ / kMb);
+		msg << std::format("/{:.2f}", *max_size_ / kMb);
 	}
 
-	msg << fmt::format(" MB, {:.1f}", container.duration().count());
+	msg << std::format(" MB, {:.1f}", container.duration().count());
 
 	if (max_duration_config_)
 	{
-		msg << fmt::format("/{:.1f}", max_duration_config_->count());
+		msg << std::format("/{:.1f}", max_duration_config_->count());
 	}
 
 	msg << " seconds)";
@@ -143,7 +143,7 @@ void AVRecorder::draw_statistics() const
 		return 0;
 	}();
 
-	draw(200, fmt::format("{:.0f}", fps), fps_color);
-	draw(230, fmt::format("{:.1f}s", impl_->container_->duration().count()));
-	draw(260, fmt::format("{:.1f} MB", size / kMb), mb_color);
+	draw(200, std::format("{:.0f}", fps), fps_color);
+	draw(230, std::format("{:.1f}s", impl_->container_->duration().count()));
+	draw(260, std::format("{:.1f} MB", size / kMb), mb_color);
 }

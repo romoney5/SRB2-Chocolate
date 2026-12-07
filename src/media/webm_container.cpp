@@ -11,7 +11,7 @@
 #include <memory>
 #include <stdexcept>
 
-#include <fmt/format.h>
+#include <format>
 
 #include "../cxxutil.hpp"
 #include "webm_vorbis.hpp"
@@ -115,7 +115,7 @@ void WebmContainer::write_frame(
 			is_key_frame
 		))
 	{
-		throw std::runtime_error(fmt::format(
+		throw std::runtime_error(std::format(
 			"mkvmuxer::Segment::AddFrame, size={}, track={}, ts={}, key={}",
 			buffer.size_bytes(),
 			trackid,

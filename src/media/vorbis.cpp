@@ -11,7 +11,7 @@
 #include <cstddef>
 #include <stdexcept>
 
-#include <fmt/format.h>
+#include <format>
 #include <vorbis/vorbisenc.h>
 
 #include "../cxxutil.hpp"
@@ -27,7 +27,7 @@ void runtime_assert(VorbisError error, const char *what)
 {
 	if (error != 0)
 	{
-		throw std::runtime_error(fmt::format("{}: {}", what, error));
+		throw std::runtime_error(std::format("{}: {}", what, error));
 	}
 }
 
@@ -49,7 +49,7 @@ VorbisEncoder::VorbisEncoder(Config cfg)
 
 		if (error != 0)
 		{
-			throw std::invalid_argument(fmt::format(
+			throw std::invalid_argument(std::format(
 				"vorbis_encode_init: {}, max_bitrate={}, nominal_bitrate={}, min_bitrate={}",
 				error,
 				max_bitrate,
@@ -67,7 +67,7 @@ VorbisEncoder::VorbisEncoder(Config cfg)
 
 		if (error != 0)
 		{
-			throw std::invalid_argument(fmt::format("vorbis_encode_init: {}, quality={}", error, quality));
+			throw std::invalid_argument(std::format("vorbis_encode_init: {}, quality={}", error, quality));
 		}
 	}
 
@@ -93,7 +93,7 @@ VorbisEncoder::headers_t VorbisEncoder::generate_headers()
 
 	if (error != 0)
 	{
-		throw std::invalid_argument(fmt::format("vorbis_analysis_headerout: {}", error));
+		throw std::invalid_argument(std::format("vorbis_analysis_headerout: {}", error));
 	}
 
 	vorbis_comment_clear(&vc);

@@ -16,7 +16,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include <fmt/format.h>
+#include <format>
 
 #include "../cxxutil.hpp"
 #include "vorbis.hpp"
@@ -37,7 +37,7 @@ public:
 
 		if (!track()->SetCodecPrivate(reinterpret_cast<const uint8_t*>(p.data()), p.size()))
 		{
-			throw std::runtime_error(fmt::format("mkvmuxer::AudioTrack::SetCodecPrivate, size={}", p.size()));
+			throw std::runtime_error(std::format("mkvmuxer::AudioTrack::SetCodecPrivate, size={}", p.size()));
 		}
 	}
 

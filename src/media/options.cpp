@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <type_traits>
 
-#include <fmt/format.h>
+#include <format>
 
 #include "../cxxutil.hpp"
 #include "../m_fixed.h"
@@ -23,7 +23,7 @@ Options::Options(const char* prefix, map_t map) : prefix_(prefix), map_(map)
 {
 	for (auto& [suffix, cvar] : map_)
 	{
-		cvar.name = strdup(fmt::format("{}_{}", prefix_, suffix).c_str());
+		cvar.name = strdup(std::format("{}_{}", prefix_, suffix).c_str());
 		cvars_.emplace_back(&cvar);
 	}
 }

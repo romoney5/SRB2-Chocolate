@@ -12,7 +12,7 @@
 #include <cstring>
 #include <stdexcept>
 
-#include <fmt/format.h>
+#include <format>
 
 #include "cfile.hpp"
 
@@ -24,7 +24,7 @@ CFile::CFile(const std::string file_name) : name_(file_name)
 
 	if (file_ == nullptr)
 	{
-		throw std::invalid_argument(fmt::format("{}: {}", name(), std::strerror(errno)));
+		throw std::invalid_argument(std::format("{}: {}", name(), std::strerror(errno)));
 	}
 }
 

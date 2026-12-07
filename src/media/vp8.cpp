@@ -14,7 +14,7 @@
 #include <mutex>
 #include <stdexcept>
 
-#include <fmt/format.h>
+#include <format>
 #include <span>
 
 #include "../cxxutil.hpp"
@@ -99,7 +99,7 @@ VP8Encoder::CtxWrapper::CtxWrapper(const Config user)
 
 	if (vpx_codec_enc_init(&ctx_, kCodec, &cfg, 0) != VPX_CODEC_OK)
 	{
-		throw std::invalid_argument(fmt::format("vpx_codec_enc_init: {}", VpxError(ctx_)));
+		throw std::invalid_argument(std::format("vpx_codec_enc_init: {}", VpxError(ctx_)));
 	}
 }
 
@@ -169,7 +169,7 @@ void VP8Encoder::encode(VideoFrame::instance_t frame)
 
 	if (vpx_codec_encode(ctx_, img_, frame_->pts(), 1, 0, deadline_) != VPX_CODEC_OK)
 	{
-		throw std::invalid_argument(fmt::format("VP8Encoder::encode: vpx_codec_encode: {}", VpxError(ctx_)));
+		throw std::invalid_argument(std::format("VP8Encoder::encode: vpx_codec_encode: {}", VpxError(ctx_)));
 	}
 
 	process();
@@ -181,7 +181,7 @@ void VP8Encoder::flush()
 	{
 		if (vpx_codec_encode(ctx_, nullptr, 0, 0, 0, 0) != VPX_CODEC_OK)
 		{
-			throw std::invalid_argument(fmt::format("VP8Encoder::flush: vpx_codec_encode: {}", VpxError(ctx_)));
+			throw std::invalid_argument(std::format("VP8Encoder::flush: vpx_codec_encode: {}", VpxError(ctx_)));
 		}
 	} while (process());
 }
@@ -229,7 +229,7 @@ void VP8Encoder::control(vp8e_enc_control_id id, const char* option)
 
 	if (vpx_codec_control_(ctx_, id, value) != VPX_CODEC_OK)
 	{
-		throw std::invalid_argument(fmt::format("vpx_codec_control: {}, {}={}", VpxError(ctx_), option, value));
+		throw std::invalid_argument(std::format("vpx_codec_control: {}, {}={}", VpxError(ctx_), option, value));
 	}
 }
 

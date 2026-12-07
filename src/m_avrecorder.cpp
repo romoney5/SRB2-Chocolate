@@ -14,7 +14,7 @@
 #include <memory>
 #include <stdexcept>
 
-#include <fmt/format.h>
+#include <format>
 #include <span>
 
 #include "cxxutil.hpp"
@@ -152,7 +152,7 @@ static AVRecorder::Config configure()
 	case Res::kCustom:
 		if (sscanf(cv_movie_custom_resolution.string, "%dx%d", &v.width, &v.height) != 2)
 		{
-			throw std::invalid_argument(fmt::format(
+			throw std::invalid_argument(std::format(
 				"Bad movie_custom_resolution '{}', should be <width>x<height> (e.g. 640x400)",
 				cv_movie_custom_resolution.string
 			));

@@ -12,7 +12,7 @@
 
 #include <string>
 
-#include <fmt/format.h>
+#include <format>
 #include <vpx/vpx_codec.h>
 
 class VpxError
@@ -25,7 +25,7 @@ public:
 		const char* error = vpx_codec_error(ctx_);
 		const char* detail = vpx_codec_error_detail(ctx_);
 
-		return detail ? fmt::format("{}: {}", error, detail) : error;
+		return detail ? std::format("{}: {}", error, detail) : error;
 	}
 
 private:
@@ -33,7 +33,7 @@ private:
 };
 
 template <>
-struct fmt::formatter<VpxError> : formatter<std::string>
+struct std::formatter<VpxError> : formatter<std::string>
 {
 	template <typename FormatContext>
 	auto format(const VpxError& error, FormatContext& ctx) const

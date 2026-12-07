@@ -12,7 +12,7 @@
 
 #include <string>
 
-#include <fmt/format.h>
+#include <format>
 #include <vorbis/codec.h>
 
 class VorbisError
@@ -33,7 +33,7 @@ public:
 		case OV_EIMPL:
 			return "Invalid settings (OV_EIMPL)";
 		default:
-			return fmt::format("error {}", error_);
+			return std::format("error {}", error_);
 		}
 	}
 
@@ -42,7 +42,7 @@ private:
 };
 
 template <>
-struct fmt::formatter<VorbisError> : formatter<std::string>
+struct std::formatter<VorbisError> : formatter<std::string>
 {
 	template <typename FormatContext>
 	auto format(const VorbisError& error, FormatContext& ctx) const
