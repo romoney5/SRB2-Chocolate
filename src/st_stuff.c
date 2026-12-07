@@ -2950,6 +2950,8 @@ static const char *MovieType(moviemode_t mode)
 		return "GIF";
 	case MM_APNG:
 		return "APNG";
+	case MM_AVRECORDER:
+		return "WebM";
 	default:
 		return "???";
 	}

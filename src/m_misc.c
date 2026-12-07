@@ -1583,7 +1583,15 @@ void M_StopMovie(void)
 
 INT32 M_GetMovieFrames(void)
 {
-	return movieframesrecorded;
+	switch (moviemode)
+	{
+	case MM_GIF: case MM_APNG:
+		return movieframesrecorded;
+	case MM_AVRECORDER:
+		return M_AVRecorder_GetFrames();
+	default:
+		return 0;
+	}
 }
 
 float M_GetMovieSize(void)
@@ -1600,6 +1608,8 @@ float M_GetMovieSize(void)
 #else
 		return 0;
 #endif
+		case MM_AVRECORDER:
+			return M_AVRecorder_GetSize() / kMb;
 		default:
 			return 0;
 	}

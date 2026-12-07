@@ -34,6 +34,10 @@ void M_AVRecorder_PrintCurrentConfiguration(void);
 
 void M_AVRecorder_DrawFrameRate(void);
 
+float M_AVRecorder_GetSize(void);
+
+INT32 M_AVRecorder_GetFrames(void);
+
 // TODO: remove once hwr2 twodee is finished
 void M_AVRecorder_CopySoftwareScreen(void);
 

@@ -174,6 +174,16 @@ const char* AVRecorder::file_extension()
 	return "webm";
 }
 
+float AVRecorder::size() const
+{
+	return impl_->container_->size();
+}
+
+float AVRecorder::duration() const
+{
+	return impl_->container_->duration().count();
+}
+
 AVRecorder::AVRecorder(const Config config) : impl_(std::make_unique<Impl>(config))
 {
 }

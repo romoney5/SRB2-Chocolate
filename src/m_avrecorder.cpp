@@ -239,6 +239,27 @@ void M_AVRecorder_DrawFrameRate(void)
 	g_av_recorder->draw_statistics();
 }
 
+
+float M_AVRecorder_GetSize(void)
+{
+	if (!g_av_recorder)
+	{
+		return 0.f;
+	}
+
+	return g_av_recorder->size();
+}
+
+INT32 M_AVRecorder_GetFrames(void)
+{
+	if (!g_av_recorder)
+	{
+		return 0;
+	}
+
+	return (INT32)(g_av_recorder->duration() * TICRATE);
+}
+
 // TODO: remove once hwr2 twodee is finished
 void M_AVRecorder_CopySoftwareScreen(void)
 {
