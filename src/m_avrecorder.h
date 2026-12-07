@@ -38,8 +38,9 @@ float M_AVRecorder_GetSize(void);
 
 INT32 M_AVRecorder_GetFrames(void);
 
-// TODO: remove once hwr2 twodee is finished
 void M_AVRecorder_CopySoftwareScreen(void);
+
+void M_AVRecorder_CopyOpenGLScreen(void);
 
 extern consvar_t
 	cv_movie_custom_resolution,

@@ -1451,11 +1451,16 @@ void M_SaveFrame(void)
 		{
 			M_AVRecorder_CopySoftwareScreen();
 		}
+		else if (rendermode == render_opengl)
+		{
+			M_AVRecorder_CopyOpenGLScreen();
+		}
 
 		if (M_AVRecorder_IsExpired())
 		{
 			M_StopMovie();
 		}
+
 		return;
 	}
 

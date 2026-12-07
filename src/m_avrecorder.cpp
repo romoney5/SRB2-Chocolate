@@ -31,6 +31,8 @@ extern "C" {
 #include "st_stuff.h" // st_palette
 #include "v_video.h"  // pLocalPalette
 
+#include "hardware/hw_main.h"
+
 }
 
 #ifdef min
@@ -260,12 +262,11 @@ INT32 M_AVRecorder_GetFrames(void)
 	return (INT32)(g_av_recorder->duration() * TICRATE);
 }
 
-// TODO: remove once hwr2 twodee is finished
 void M_AVRecorder_CopySoftwareScreen(void)
 {
 	SRB2_ASSERT(g_av_recorder != nullptr);
 
-	auto frame = g_av_recorder->new_indexed_video_frame(vid.width, vid.height);
+	auto frame = g_av_recorder->new_staging_video_frame(vid.width, vid.height);
 
 	if (!frame)
 	{
@@ -273,10 +274,46 @@ void M_AVRecorder_CopySoftwareScreen(void)
 	}
 
 	std::span<RGBA_t> pal(&pLocalPalette[std::max(st_palette, 0) * 256], 256);
-	std::span<uint8_t> scr(screens[0], vid.width * vid.height);
+	UINT8 *screen = screens[0];
+	std::span<uint8_t> linear((UINT8 *)malloc(3 * vid.width * vid.height), 3 * vid.width * vid.height);
 
-	std::copy(pal.begin(), pal.end(), frame->palette.begin());
-	std::copy(scr.begin(), scr.end(), frame->screen.begin());
+	// convert palette indexes to rgb8
+	for (int y = 0; y < vid.height; ++y)
+	{
+		for (int x = 0; x < vid.width; ++x)
+		{
+			int index = y * vid.width + x;
+			const RGBA_t &c = pal[screen[index]];
 
-	g_av_recorder->push_indexed_video_frame(std::move(frame));
+			linear[index * 3] = c.s.red;
+			linear[index * 3 + 1] = c.s.green;
+			linear[index * 3 + 2] = c.s.blue;
+		}
+	}
+
+	std::copy(linear.begin(), linear.end(), frame->screen.begin());
+
+	g_av_recorder->push_staging_video_frame(std::move(frame));
+}
+
+void M_AVRecorder_CopyOpenGLScreen(void)
+{
+	SRB2_ASSERT(g_av_recorder != nullptr);
+
+	auto frame = g_av_recorder->new_staging_video_frame(vid.width, vid.height);
+
+	if (!frame)
+	{
+		return;
+	}
+
+	UINT8 *linear = HWR_GetScreenshot(1);
+	std::span data = std::as_bytes(std::span(linear, 3 * vid.width * vid.height));
+
+	auto data_begin = reinterpret_cast<const uint8_t *>(data.data());
+	auto data_end = reinterpret_cast<const uint8_t *>(data.data() + data.size_bytes());
+	std::copy(data_begin, data_end, frame->screen.begin());
+	g_av_recorder->push_staging_video_frame(std::move(frame));
+
+	free(linear);
 }
