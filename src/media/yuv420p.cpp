@@ -13,7 +13,7 @@
 
 #include <libyuv/convert.h>
 #include <libyuv/scale_argb.h>
-#include <tcb/span.hpp>
+#include <span>
 
 #include "../cxxutil.hpp"
 #include "yuv420p.hpp"
@@ -44,7 +44,7 @@ bool YUV420pFrame::BufferRGBA::resize(int width, int height)
 	p = std::align(kAlignment, 1, p, n);
 	SRB2_ASSERT(p != nullptr);
 
-	plane = tcb::span<uint8_t>(reinterpret_cast<uint8_t*>(p), new_size);
+	plane = std::span<uint8_t>(reinterpret_cast<uint8_t*>(p), new_size);
 
 	return true;
 }

@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <memory>
 
-#include <tcb/span.hpp>
+#include <span>
 
 namespace srb2::media
 {
@@ -34,7 +34,7 @@ public:
 
 	struct Buffer
 	{
-		tcb::span<uint8_t> plane;
+		std::span<uint8_t> plane;
 		std::size_t row_stride; // size of each row
 	};
 

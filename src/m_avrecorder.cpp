@@ -15,7 +15,7 @@
 #include <stdexcept>
 
 #include <fmt/format.h>
-#include <tcb/span.hpp>
+#include <span>
 
 #include "cxxutil.hpp"
 #include "m_avrecorder.hpp"
@@ -242,8 +242,8 @@ void M_AVRecorder_CopySoftwareScreen(void)
 		return;
 	}
 
-	tcb::span<RGBA_t> pal(&pLocalPalette[std::max(st_palette, 0) * 256], 256);
-	tcb::span<uint8_t> scr(screens[0], vid.width * vid.height);
+	std::span<RGBA_t> pal(&pLocalPalette[std::max(st_palette, 0) * 256], 256);
+	std::span<uint8_t> scr(screens[0], vid.width * vid.height);
 
 	std::copy(pal.begin(), pal.end(), frame->palette.begin());
 	std::copy(scr.begin(), scr.end(), frame->screen.begin());

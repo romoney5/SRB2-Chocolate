@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-#include <tcb/span.hpp>
+#include <span>
 
 #include "../audio/sample.hpp"
 
@@ -30,7 +30,7 @@ class AVRecorder
 {
 public:
 	using audio_sample_t = srb2::audio::Sample<2>;
-	using audio_buffer_t = tcb::span<const audio_sample_t>;
+	using audio_buffer_t = std::span<const audio_sample_t>;
 
 	class Impl;
 
