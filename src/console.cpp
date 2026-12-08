@@ -88,6 +88,11 @@ static std::vector<std::pair<std::string, fixed_t>> hud_log = {}; // shows on th
 static std::string console_input = ""; // current input
 static std::pair<INT32, INT32> console_input_cursor = { 0, 0 };
 
+static std::vector<std::string> console_input_history = {}; // previously executed commands
+static INT32 console_input_history_line = -1; // scrolled line number
+constexpr INT32 MAX_CONSOLEINPUT_HISTORY = 128; // arbitrary history limit
+
+
 // how many seconds the hud messages lasts on the screen
 // CV_Unsigned can overflow when multiplied by TICRATE later, so let's use a 3-year limit instead
 static CV_PossibleValue_t hudtime_cons_t[] = {{0, "MIN"}, {99999999, "MAX"}, {0, NULL}};
@@ -609,11 +614,20 @@ boolean CON_Responder(event_t *ev)
 			if (console_input.empty())
 				return true;
 
+			CONS_Printf("%s%s\n", CON_PROMPTCHAR, console_input.c_str());
+
 			// push the command
 			COM_BufAddText(console_input.c_str());
 			COM_BufAddText("\n");
 
-			CONS_Printf("%s%s\n", CON_PROMPTCHAR, console_input.c_str());
+			// add to history
+			console_input_history.emplace(console_input_history.begin(), console_input.c_str());
+			console_input_history_line = -1;
+
+			if (console_input_history.size() > MAX_CONSOLEINPUT_HISTORY)
+			{
+				console_input_history.pop_back();
+			}
 
 			console_input.clear();
 
@@ -668,8 +682,9 @@ boolean CON_Responder(event_t *ev)
 
 			break;
 		case KEY_LEFTARROW: case KEY_RIGHTARROW:
+		{
 			INT32 amount = key == KEY_LEFTARROW ? -1 : 1;
-			
+
 			// snap to the start/end of the selection
 			if (!shiftdown && console_input_cursor.first != console_input_cursor.second)
 			{
@@ -688,6 +703,30 @@ boolean CON_Responder(event_t *ev)
 			}
 
 			break;
+		}
+		case KEY_DOWNARROW: case KEY_UPARROW:
+		{
+			INT32 amount = key == KEY_DOWNARROW ? -1 : 1;
+
+			console_input_history_line += amount;
+
+			// snap to the start/end of the selection
+			if (console_input_history_line >= -1 && console_input_history_line <= (int)console_input_history.size() - 1)
+			{
+				if (console_input_history_line == -1)
+					console_input.clear();
+				else
+					console_input = console_input_history[console_input_history_line];
+
+				console_input_cursor.first = console_input_cursor.second = console_input.length();
+			}
+			else
+			{
+				console_input_history_line = std::clamp(console_input_history_line, -1, (int)console_input_history.size() - 1);
+			}
+
+			break;
+		}
 		}
 	}
 
