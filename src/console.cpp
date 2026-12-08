@@ -90,6 +90,10 @@ static std::vector<std::string> console_input_history = {}; // previously execut
 static INT32 console_input_history_line = -1; // scrolled line number
 constexpr INT32 MAX_CONSOLEINPUT_HISTORY = 128; // arbitrary history limit
 
+static INT32 console_input_completion_num = -1; // selected completion (completions bar)
+static std::string console_input_completion_base = console_input; // unmodified string for completions
+static std::vector<std::pair<std::string, INT32>> console_input_completions = {}; // displayed suggestions, refreshed on character typed
+
 
 // how many seconds the hud messages lasts on the screen
 // CV_Unsigned can overflow when multiplied by TICRATE later, so let's use a 3-year limit instead
@@ -528,6 +532,8 @@ boolean CON_Responder(event_t *ev)
 
 	key = ev->key;
 
+	std::string old_console_input = console_input;
+
 	// check for console toggle key
 	if (ev->type == ev_keydown)
 	{
@@ -569,7 +575,8 @@ boolean CON_Responder(event_t *ev)
 			return true;
 		}
 	}
-	else if (ev->type == ev_text)
+
+	if (ev->type == ev_text)
 	{
 		if (!consoletoggle && console_on)
 		{
@@ -577,16 +584,10 @@ boolean CON_Responder(event_t *ev)
 
 			console_input_cursor.first++;
 			console_input_cursor.second = console_input_cursor.first;
-		
-			return true;
 		}
 	}
-
-	consoletoggle = false;
-
 	// Always eat ctrl/shift/alt if console open, so the menu doesn't get ideas
-
-	if (console_on)
+	else if (console_on)
 	{
 		switch (key)
 		{
@@ -595,27 +596,26 @@ boolean CON_Responder(event_t *ev)
 			if (console_input_cursor.first > 0)
 			{
 				if (Selection_Delete())
-					return true;
+					break;
 
 				console_input.erase(console_input_cursor.first - 1, 1);
 				console_input_cursor.first--;
 
 				console_input_cursor.second = console_input_cursor.first;
 
-				return true;
+				break;
 			}
 
 			break;
 		case KEY_ENTER:
 			// command enter
 			if (console_input.empty())
-				return true;
+				break;
 
 			CONS_Printf("%s%s\n", CON_PROMPTCHAR, console_input.c_str());
 
 			// push the command
-			COM_BufAddText(console_input.c_str());
-			COM_BufAddText("\n");
+			COM_BufInsertText(console_input.c_str());
 
 			// add to history
 			console_input_history.emplace(console_input_history.begin(), console_input.c_str());
@@ -631,7 +631,7 @@ boolean CON_Responder(event_t *ev)
 			console_input_cursor.first = 0;
 			console_input_cursor.second = console_input_cursor.first;
 
-			return true;
+			break;
 		case 'a': case 'A':
 			// select all
 			if (ctrldown)
@@ -724,6 +724,69 @@ boolean CON_Responder(event_t *ev)
 
 			break;
 		}
+		case KEY_TAB:
+		{
+			if (ctrldown)
+			{
+				COM_BufInsertText(("find " + console_input).c_str());
+
+				break;
+			}
+
+			INT32 amount = shiftdown ? -1 : 1;
+
+			console_input_completion_num += amount;
+
+			if (console_input_completion_num < 0)
+				console_input_completion_num = (int)console_input_completions.size() - 1;
+			else if (console_input_completion_num >= (int)console_input_completions.size())
+				console_input_completion_num = 0;
+
+			console_input = console_input_completions[console_input_completion_num].first;
+
+			old_console_input = console_input;
+
+			console_input_cursor.first = console_input_cursor.second = console_input.length();
+
+			break;
+		}
+		}
+	}
+
+	consoletoggle = false;
+
+	if (old_console_input != console_input)
+	{
+		// recalculate completions
+		console_input_completions.clear();
+		console_input_completion_num = -1;
+
+		console_input_completion_base = console_input;
+
+		int completion_type = 0;
+
+		for (int i = 0; true; i++)
+		{
+			const char *completion = NULL;
+
+			switch (completion_type)
+			{
+			case 0: completion = COM_CompleteCommand(console_input.c_str(), i); break;
+			case 1: completion = CV_CompleteVar(console_input.c_str(), i); break;
+			case 2: completion = COM_CompleteAlias(console_input.c_str(), i); break;
+
+			default: completion_type = -1; break;
+			}
+
+			if (completion_type == -1)
+				break;
+			else if (completion)
+				console_input_completions.push_back({ completion, -1 });
+			else
+			{
+				completion_type++;
+				i = -1;
+			}
 		}
 	}
 
@@ -1016,8 +1079,25 @@ static void CON_DrawConsole(void)
 
 		fixed_t background_padding = (cons_spacing.value * 4 + 2) * vid.dup;
 		fixed_t text_x = spacing_side + background_padding, text_y = console_animation_eased + background_height - text_height - background_padding;
+		fixed_t log_text_y = text_y;
 
 		INT32 flags = V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH;
+
+		for (std::string line : console_log)
+		{
+			// don't go off screen
+			if (log_text_y < 0)
+				break;
+
+			// skip the unfinished line
+			if (line == console_log.front())
+				continue;
+
+			//char *wrapped = V_FontWordWrap(0, vid.width - spacing_side * 2, flags, FRACUNIT, line.c_str(), font);
+
+			V_DrawFontString(text_x, log_text_y - text_height, flags, FRACUNIT, FRACUNIT, line.c_str(), font);
+			log_text_y -= text_spacing;
+		}
 
 		std::string display_input = CON_PROMPTCHAR + console_input;
 		std::string display_placeholder = CON_PROMPTCHAR "Type a command...";
@@ -1047,20 +1127,44 @@ static void CON_DrawConsole(void)
 
 		V_DrawFontString(text_x + cut_position, text_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, "|", font);
 
-		for (std::string line : console_log)
+		// scam autocompleters
+		if (!console_input_completions.empty())
 		{
-			// don't go off screen
-			if (text_y < 0)
-				break;
+			INT32 completion_text_position = V_FontStringWidth(console_input_completion_base.c_str(), flags, font);
+			fixed_t completion_width = 0;
 
-			// skip the unfinished line
-			if (line == console_log.front())
-				continue;
+			for (size_t i = 0; i < console_input_completions.size(); i++)
+			{
+				auto completion = console_input_completions[i];
 
-			//char *wrapped = V_FontWordWrap(0, vid.width - spacing_side * 2, flags, FRACUNIT, line.c_str(), font);
+				if (completion.second == -1)
+					completion.second = V_FontStringWidth(completion.first.c_str(), flags, font);
 
-			V_DrawFontString(text_x, text_y - text_height, flags, FRACUNIT, FRACUNIT, line.c_str(), font);
-			text_y -= text_spacing;
+				completion_width = max(completion_width, completion.second);
+			}
+
+			fixed_t completion_x = text_x + completion_text_position + text_height / 2;
+			fixed_t completion_y = text_y + text_spacing;
+			fixed_t completion_height = console_input_completions.size() * text_spacing;
+
+			// snap to bottom
+			completion_y -= max(completion_y + completion_height - vid.height, 0);
+
+			completion_width += text_scale * 2;
+			completion_height += text_scale;
+
+			V_DrawFill(completion_x, completion_y, completion_width, completion_height, cv_menubgcolor.value | V_NOSCALEPATCH | V_NOSCALESTART | V_30TRANS);
+
+			if (console_input_completion_num >= 0)
+				V_DrawFill(completion_x, completion_y + text_scale + (console_input_completion_num * text_spacing),
+					completion_width, text_height, (cv_menubgcolor.value - 2) | V_NOSCALEPATCH | V_NOSCALESTART);
+
+			for (auto const &[completion, width] : console_input_completions)
+			{
+				V_DrawFontString(completion_x + text_scale, completion_y + (2 * text_scale), flags, FRACUNIT, FRACUNIT, completion.c_str(), font);
+
+				completion_y += text_spacing;
+			}
 		}
 	}
 }
