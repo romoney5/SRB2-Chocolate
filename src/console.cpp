@@ -580,6 +580,8 @@ boolean CON_Responder(event_t *ev)
 	{
 		if (!consoletoggle && console_on)
 		{
+			Selection_Delete();
+
 			console_input.insert(console_input_cursor.first, (char *)(&key));
 
 			console_input_cursor.first++;
