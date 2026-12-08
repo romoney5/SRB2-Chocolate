@@ -51,8 +51,6 @@ extern "C"
 #endif
 }
 
-#define MAXHUDLINES 20
-
 I_mutex con_mutex;
 
 #  define Lock_state()    I_lock_mutex(&con_mutex)
@@ -99,7 +97,7 @@ static CV_PossibleValue_t hudtime_cons_t[] = {{0, "MIN"}, {99999999, "MAX"}, {0,
 static consvar_t cons_hudtime = CVAR_INIT ("con_hudtime", "5", CV_SAVE, hudtime_cons_t, NULL);
 
 // number of lines displayed on the HUD
-static CV_PossibleValue_t hudlines_cons_t[] = {{0, "MIN"}, {MAXHUDLINES, "MAX"}, {0, NULL}};
+static CV_PossibleValue_t hudlines_cons_t[] = {{0, "MIN"}, {100, "MAX"}, {0, NULL}};
 static consvar_t cons_hudlines = CVAR_INIT ("con_hudlines", "5", CV_SAVE, hudlines_cons_t, NULL);
 
 // console animation speed
@@ -127,7 +125,7 @@ consvar_t cons_backcolor = CVAR_INIT ("con_backcolor", "Green", CV_SAVE, backcol
 
 
 // spacing of the console between edges
-static consvar_t cons_spacing = CVAR_INIT("con_spacing", "4", CV_SAVE | CV_CLIENT, CV_Unsigned, NULL);
+static consvar_t cons_spacing = CVAR_INIT("con_spacing", "On", CV_SAVE | CV_CLIENT, CV_OnOff, NULL);
 
 // font style (thin or normal)
 static CV_PossibleValue_t fontstyle_cons_t[] = { {0, "Thin"}, {1, "Normal"}, {0, NULL} };
@@ -995,7 +993,7 @@ static void CON_DrawConsole(void)
 	if (console_animation > 0.f)
 	{
 		fixed_t background_height = vid.height * cons_height.value / 100;
-		fixed_t spacing_side = cons_spacing.value * vid.dup;
+		fixed_t spacing_side = cons_spacing.value * 4 * vid.dup;
 
 		// Competent C programming.
 		fixed_t (*easing)(fixed_t, fixed_t, fixed_t) = GetCurrentEasingFunction();
@@ -1015,7 +1013,7 @@ static void CON_DrawConsole(void)
 		fixed_t text_spacing = (font.linespacing - 2) * text_scale;
 		fixed_t text_height = 8 * text_scale;
 
-		fixed_t background_padding = (cons_spacing.value + 2) * vid.dup;
+		fixed_t background_padding = (cons_spacing.value * 4 + 2) * vid.dup;
 		fixed_t text_x = spacing_side + background_padding, text_y = console_animation_eased + background_height - text_height - background_padding;
 
 		INT32 flags = V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH;
@@ -1071,7 +1069,7 @@ static void CON_DrawHudlines(void)
 	// text
 	fontdef_t font = GetCurrentFont();
 
-	fixed_t spacing_side = 4 * vid.dup;
+	fixed_t spacing_side = cons_spacing.value * 4 * vid.dup;
 
 	fixed_t text_scale = vid.meddup;
 	fixed_t text_spacing = (font.linespacing - 2) * text_scale;
