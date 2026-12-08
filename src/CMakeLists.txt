@@ -349,6 +349,7 @@ target_compile_options(SRB2SDL2 PRIVATE
 		/wd4267
 		/wd4146
 		/wd4996
+		/MD
 	>
 
 	# C++, GNU, Clang and Apple Clang
@@ -366,6 +367,7 @@ target_compile_options(SRB2SDL2 PRIVATE
 		/wd4267
 		/wd4146
 		/wd4996
+		/MD
 	>
 )
 if(SRB2_CONFIG_ERRORMODE)
