@@ -534,11 +534,11 @@ boolean CON_Responder(event_t *ev)
 		if (modeattacking || metalrecording || marathonmode)
 			return false;
 
-		if ((key == gamecontrol[GC_CONSOLE][0] || key == gamecontrol[GC_CONSOLE][1]) && !shiftdown)
+		if ((key == gamecontrol[GC_CONSOLE][0] || key == gamecontrol[GC_CONSOLE][1]) && !shiftdown && !ctrldown)
 		{
-			I_SetTextInputMode(true); // inverse, since this is changed next tic.
 			consoletoggle = true;
-			console_on = true;
+			console_on = !console_on;
+			I_SetTextInputMode(console_on); // inverse, since this is changed next tic.
 
 			CON_ClearHUD();
 
@@ -558,11 +558,11 @@ boolean CON_Responder(event_t *ev)
 		}
 
 		// escape key toggle off console
-		if (key == KEY_ESCAPE)
+		if (key == KEY_ESCAPE && console_on)
 		{
-			I_SetTextInputMode(false);
 			consoletoggle = true;
 			console_on = false;
+			I_SetTextInputMode(console_on);
 
 			CON_ClearHUD();
 
@@ -573,8 +573,7 @@ boolean CON_Responder(event_t *ev)
 	{
 		if (!consoletoggle && console_on)
 		{
-			// goofy
-			console_input.insert(console_input_cursor.first, std::string((char *)(&key)));
+			console_input.insert(console_input_cursor.first, (char *)(&key));
 
 			console_input_cursor.first++;
 			console_input_cursor.second = console_input_cursor.first;
@@ -983,10 +982,12 @@ static fixed_t (*GetCurrentEasingFunction(void))(fixed_t, fixed_t, fixed_t)
 //
 static void CON_DrawConsole(void)
 {
+	fixed_t delta = std::clamp(renderdeltatics, 0, FRACUNIT);
+
 	if (console_on)
-		console_animation += renderdeltatics * cons_speed.value / 100;
+		console_animation += delta * cons_speed.value / 100;
 	else
-		console_animation -= renderdeltatics * cons_speed.value / 72;
+		console_animation -= delta * cons_speed.value / 72;
 
 	console_animation = std::clamp(console_animation, 0, FRACUNIT);
 
@@ -1069,6 +1070,8 @@ static void CON_DrawHudlines(void)
 	// text
 	fontdef_t font = GetCurrentFont();
 
+	fixed_t delta = std::clamp(renderdeltatics, 0, FRACUNIT);
+
 	fixed_t spacing_side = cons_spacing.value * 4 * vid.dup;
 
 	fixed_t text_scale = vid.meddup;
@@ -1098,7 +1101,7 @@ static void CON_DrawHudlines(void)
 		text_y += effective_spacing;
 
 		// decrease in seconds
-		(*i).second -= renderdeltatics / TICRATE;
+		(*i).second -= delta / TICRATE;
 
 		if ((*i).second <= 0)
 		{
