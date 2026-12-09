@@ -1043,6 +1043,48 @@ static fixed_t (*GetCurrentEasingFunction(void))(fixed_t, fixed_t, fixed_t)
 	}
 }
 
+// wrap an std::string by character
+static std::pair<std::string, INT32> WrapString(std::string string, INT32 length, INT32 text_scale, fontdef_t font)
+{
+	std::string wrapped = string;
+	INT32 width = 0;
+	INT32 lines = 0;
+
+	for (size_t i = 0; i < wrapped.length(); i++)
+	{
+		char character_id = wrapped[i];
+
+		if (character_id & 0x80)
+			continue;
+
+		patch_t *character = font.chars[character_id - FONTSTART];
+
+		if (character)
+			width += character->width * text_scale;
+		else
+			width += font.spacewidth * text_scale;
+
+		if (width >= length || character_id == '\n')
+		{
+			width = 0;
+
+			if (character)
+			{
+				wrapped.insert(i, "\n");
+				i++;
+			}
+			else
+			{
+				wrapped[i] = '\n';
+			}
+
+			lines += 1;
+		}
+	}
+
+	return { wrapped, lines };
+}
+
 // draw the console background, text, and prompt if enough place
 //
 static void CON_DrawConsole(void)
@@ -1077,6 +1119,7 @@ static void CON_DrawConsole(void)
 
 		fixed_t text_scale = vid.meddup;
 		fixed_t text_spacing = (font.linespacing - 2) * text_scale;
+		fixed_t text_real_spacing = font.linespacing * text_scale;
 		fixed_t text_height = 8 * text_scale;
 
 		fixed_t background_padding = (cons_spacing.value * 4 + 2) * vid.dup;
@@ -1095,9 +1138,13 @@ static void CON_DrawConsole(void)
 			if (line == console_log.front())
 				continue;
 
-			//char *wrapped = V_FontWordWrap(0, vid.width - spacing_side * 2, flags, FRACUNIT, line.c_str(), font);
+			// now, i WOULD use V_FontWordWrap but it has issues that require a custom version
+			auto wrapped = WrapString(line, vid.width - spacing_side - background_padding - text_x, text_scale, font);
 
-			V_DrawFontString(text_x, log_text_y - text_height, flags, FRACUNIT, FRACUNIT, line.c_str(), font);
+			log_text_y -= text_real_spacing * wrapped.second;
+
+			V_DrawFontString(text_x, log_text_y - text_height, flags, FRACUNIT, FRACUNIT, wrapped.first.c_str(), font);
+
 			log_text_y -= text_spacing;
 		}
 
