@@ -744,7 +744,7 @@ boolean CON_Responder(event_t *ev)
 			else if (console_input_completion_num >= (int)console_input_completions.size())
 				console_input_completion_num = 0;
 
-			console_input = console_input_completions[console_input_completion_num].first;
+			console_input = console_input_completions[console_input_completion_num].first + " ";
 
 			old_console_input = console_input;
 
