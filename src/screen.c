@@ -264,7 +264,6 @@ void SCR_Recalc(void)
 	R_SetViewSize(); //just set setsizeneeded true now ..
 
 	// vid.recalc lasts only for the next refresh...
-	con_recalc = true;
 	am_recalc = true;
 
 #ifdef HWRENDER

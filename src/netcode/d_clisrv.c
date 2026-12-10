@@ -1725,7 +1725,6 @@ void NetUpdate(void)
 		I_lock_mutex(&m_menu_mutex);
 		M_Ticker();
 		I_unlock_mutex(m_menu_mutex);
-		CON_Ticker();
 	}
 
 	FileSendTicker();

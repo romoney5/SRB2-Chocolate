@@ -1494,6 +1494,8 @@ void M_SaveFrame(void)
 void M_StopMovie(void)
 {
 #if NUMSCREENS > 2
+	if (!moviemode)
+		return;
 
 	// print the message first since we still have access to movie size
 	CONS_Printf(M_GetText("Movie mode disabled; wrote %d frames (%0.2f MB)\n"),
@@ -1523,12 +1525,12 @@ void M_StopMovie(void)
 			apng_frames = 0;
 			break;
 #else
-			return;
+			break;
 #endif
 		case MM_SCREENSHOT:
 			break;
 		default:
-			return;
+			break;
 	}
 	moviemode = MM_OFF;
 #endif
