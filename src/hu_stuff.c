@@ -886,7 +886,7 @@ void HU_Ticker(void)
 	hu_tick++;
 	hu_tick &= 15; // currently only to blink chat input cursor
 
-	if (PLAYER1INPUTDOWN(GC_SCORES))
+	if (PLAYERINPUTDOWN(1, GC_SCORES))
 		hu_showscores = !chat_on;
 	else
 		hu_showscores = false;

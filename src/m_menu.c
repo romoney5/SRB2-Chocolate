@@ -165,7 +165,7 @@ static INT16 itemOn = 1; // menu item skull is on, Hack by Tails 09-18-2002
 static INT16 skullAnimCounter = 10; // skull animation counter
 
 static  boolean setupcontrols_secondaryplayer;
-static  INT32   (*setupcontrols)[2];  // pointer to the gamecontrols of the player being edited
+static  INT32   (*setupcontrols)[MAX_CONTROLKEYS];  // pointer to the gamecontrols of the player being edited
 
 // shhh... what am I doing... nooooo!
 static INT32 vidm_testingmode = 0;
@@ -3436,7 +3436,10 @@ boolean M_Responder(event_t *ev)
 			}
 		}
 		else if (ev->type == ev_keyup) // Preserve event for other responders
+		{
 			keydown = 0;
+			ch = ev->key;
+		}
 	}
 	else if (ev->type == ev_keydown) // Preserve event for other responders
 		ch = ev->key;
@@ -3519,7 +3522,7 @@ boolean M_Responder(event_t *ev)
 	routine = currentMenu->menuitems[itemOn].itemaction;
 
 	// Handle menuitems which need a specific key handling
-	if (routine && (currentMenu->menuitems[itemOn].status & IT_TYPE) == IT_KEYHANDLER)
+	if (routine && (currentMenu->menuitems[itemOn].status & IT_TYPE) == IT_KEYHANDLER && ev->type != ev_keyup)
 	{
 		// block text input if ctrl is held, to allow using ctrl+c ctrl+v and ctrl+x
 		if (ctrldown)
@@ -3541,7 +3544,8 @@ boolean M_Responder(event_t *ev)
 	{
 		if (currentMenu->menuitems[itemOn].alphaKey != MM_EVENTHANDLER)
 		{
-			if (ch == ' ' || ch == 'n' || ch == 'y' || ch == KEY_ESCAPE || ch == KEY_ENTER || ch == KEY_DEL)
+			if ((ch == ' ' || ch == 'n' || ch == 'y' || ch == KEY_ESCAPE || ch == KEY_ENTER || ch == KEY_DEL)
+				&& ev->type != ev_keyup)
 			{
 				if (routine)
 					routine(ch);
@@ -3557,8 +3561,7 @@ boolean M_Responder(event_t *ev)
 		else
 		{
 			// dirty hack: for customising controls, I want only buttons/keys, not moves
-			if (ev->type == ev_mouse || ev->type == ev_mouse2 || ev->type == ev_joystick
-				|| ev->type == ev_joystick2 || ev->type == ev_text)
+			if (ev->type == ev_text)
 				return true;
 			if (routine)
 			{
@@ -3567,6 +3570,12 @@ boolean M_Responder(event_t *ev)
 			}
 			return true;
 		}
+	}
+
+	// romoney5: now that eventhandler is done, we don't need keyup anymore
+	if (ev->type == ev_keyup)
+	{
+		return false;
 	}
 
 	// BP: one of the more big hack i have never made
@@ -13683,9 +13692,8 @@ static void M_Setup2PControlsMenu(INT32 choice)
 // Draws the Customise Controls menu
 static void M_DrawControl(void)
 {
-	char     tmp[50];
+	char     tmp[100];
 	INT32    x, y, i, max, cursory = 0, iter;
-	INT32    keys[2];
 
 	x = currentMenu->x;
 	y = currentMenu->y;
@@ -13762,27 +13770,36 @@ static void M_DrawControl(void)
 		if (currentMenu->menuitems[i].status == IT_CONTROL)
 		{
 			V_DrawString(x, y, ((i == itemOn) ? MENUCOLOR : 0)|MENUCAPS, currentMenu->menuitems[i].text);
-			keys[0] = setupcontrols[currentMenu->menuitems[i].alphaKey][0];
-			keys[1] = setupcontrols[currentMenu->menuitems[i].alphaKey][1];
+			/*keys[0] = setupcontrols[currentMenu->menuitems[i].alphaKey][0];
+			keys[1] = setupcontrols[currentMenu->menuitems[i].alphaKey][1];*/
+			INT32 *keys = setupcontrols[currentMenu->menuitems[i].alphaKey];
 
-			tmp[0] ='\0';
-			if (keys[0] == KEY_NULL && keys[1] == KEY_NULL)
+			tmp[0] = '\0';
+
+			if (keys[0] == KEY_NULL)
 			{
 				strcpy(tmp, "---");
 			}
 			else
 			{
-				if (keys[0] != KEY_NULL)
-					strcat (tmp, G_KeyNumToName (keys[0]));
+				for (size_t i = 0; i < MAX_CONTROLKEYS; i++)
+				{
+					if (keys[i] != KEY_NULL)
+					{
+						if (i > 0)
+						{
+							strcat(tmp, ", ");
+						}
 
-				if (keys[0] != KEY_NULL && keys[1] != KEY_NULL)
-					strcat(tmp," or ");
-
-				if (keys[1] != KEY_NULL)
-					strcat (tmp, G_KeyNumToName (keys[1]));
-
-
+						strcat(tmp, G_KeyNumToName(keys[i]));
+					}
+					else
+					{
+						break;
+					}
+				}
 			}
+
 			V_DrawRightAlignedString(BASEVIDWIDTH-currentMenu->x, y, V_YELLOWMAP|MENUCAPS, tmp);
 		}
 		/*else if (currentMenu->menuitems[i].status == IT_GRAYEDOUT2)
@@ -13802,6 +13819,8 @@ static void M_DrawControl(void)
 static INT32 controltochange;
 static char controltochangetext[33];
 
+static INT32 pressing_keys[MAX_CONTROLKEYS];
+
 static void M_ChangecontrolResponse(event_t *ev)
 {
 	INT32        control;
@@ -13820,18 +13839,55 @@ static void M_ChangecontrolResponse(event_t *ev)
 			case ev_joystick:
 			case ev_joystick2:
 				ch = KEY_NULL;      // no key
-			break;
+				break;
 
 			// keypad arrows are converted for the menu in cursor arrows
 			// so use the event instead of ch
 			case ev_keydown:
+			{
 				ch = ev->key;
-			break;
+
+				for (size_t i = 0; i < MAX_CONTROLKEYS; i++)
+				{
+					// check for duplicate presses
+					if (pressing_keys[i] == ch)
+						break;
+
+					if (pressing_keys[i] == 0)
+					{
+						pressing_keys[i] = ch;
+
+						break;
+					}
+				}
+				break;
+			}
+
+			case ev_keyup:
+			{
+				if (ev->key == KEY_ENTER && pressing_keys[0] == 0)
+				{
+					break;
+				}
+
+				ch = ev->key;
+
+				for (size_t i = 0; i < MAX_CONTROLKEYS; i++)
+				{
+					setupcontrols[controltochange][i] = pressing_keys[i];
+				}
+
+				S_StartSound(NULL, sfx_strpst);
+
+				M_StopMessage(0);
+
+				break;
+			}
 
 			default:
-			break;
+				break;
 		}
-
+		/*
 		control = controltochange;
 
 		// check if we already entered this key
@@ -13865,10 +13921,12 @@ static void M_ChangecontrolResponse(event_t *ev)
 				found = 0;
 				setupcontrols[control][1] = KEY_NULL;  //replace key 1,clear key2
 			}
-			(void)G_CheckDoubleUsage(ch, true);
+			//(void)G_CheckDoubleUsage(ch, true); // romoney5 TODO
 			setupcontrols[control][found] = ch;
 		}
-		S_StartSound(NULL, sfx_strpst);
+		*/
+
+		return;
 	}
 	else if (ch == KEY_PAUSE)
 	{
@@ -13877,13 +13935,15 @@ static void M_ChangecontrolResponse(event_t *ev)
 		menu_t *prev = currentMenu->prevMenu;
 
 		if (controltochange == GC_PAUSE)
-			sprintf(tmp, M_GetText("The \x82Pause Key \x80is enabled, but \nit cannot be used to retry runs \nduring Record Attack. \n\nHit another key for\n%s\nESC for Cancel"),
-				controltochangetext);
+			M_StartMessage("The \x82Pause Key \x80is enabled, but \n"
+				"it cannot be used to retry runs \n"
+				"during Record Attack. \n\n"
+				"(Press a key)\n", NULL, MM_NOTHING);
 		else
-			sprintf(tmp, M_GetText("The \x82Pause Key \x80is enabled, but \nit is not configurable. \n\nHit another key for\n%s\nESC for Cancel"),
-				controltochangetext);
+			M_StartMessage("The \x82Pause Key \x80is enabled, but \n"
+				"it is not configurable. \n\n"
+				"(Press a key)\n", NULL, MM_NOTHING);
 
-		M_StartMessage(tmp, M_ChangecontrolResponse, MM_EVENTHANDLER);
 		currentMenu->prevMenu = prev;
 
 		S_StartSound(NULL, sfx_s3k42);
@@ -13899,13 +13959,19 @@ static void M_ChangeControl(INT32 choice)
 {
 	// This buffer assumes a 35-character message (per below) plus a max control name limit of 32 chars (per controltochangetext)
 	// If you change the below message, then change the size of this buffer!
-	static char tmp[68];
+	// romoney5: alright
+	static char tmp[512];
 
 	if (tutorialmode && tutorialgcs) // don't allow control changes if temp control override is active
 		return;
 
+	for (size_t i = 0; i < MAX_CONTROLKEYS; i++)
+	{
+		pressing_keys[i] = 0;
+	}
+
 	controltochange = currentMenu->menuitems[choice].alphaKey;
-	sprintf(tmp, M_GetText("Hit the new key for\n%s\nESC for Cancel"),
+	sprintf(tmp, M_GetText("Press the new keys for\n%s.\nESC to Cancel"),
 		currentMenu->menuitems[choice].text);
 	strlcpy(controltochangetext, currentMenu->menuitems[choice].text, 33);
 

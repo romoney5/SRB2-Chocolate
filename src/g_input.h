@@ -27,6 +27,8 @@
 #define JOYHATS      4  // 4 hats
 #define JOYAXISSET   4  // 4 Sets of 2 axises
 
+#define MAX_CONTROLKEYS 8
+
 //
 // mouse and joystick buttons are handled as 'virtual' keys
 //
@@ -147,13 +149,12 @@ extern INT32 joyxmove[JOYAXISSET], joyymove[JOYAXISSET], joy2xmove[JOYAXISSET], 
 extern UINT8 gamekeydown[NUMINPUTS];
 
 // two key codes (or virtual key) per game control
-extern INT32 gamecontrol[NUM_GAMECONTROLS][2];
-extern INT32 gamecontrolbis[NUM_GAMECONTROLS][2]; // secondary splitscreen player
-extern INT32 gamecontroldefault[num_gamecontrolschemes][NUM_GAMECONTROLS][2]; // default control storage, use 0 (gcs_custom) for memory retention
-extern INT32 gamecontrolbisdefault[num_gamecontrolschemes][NUM_GAMECONTROLS][2];
-#define PLAYER1INPUTDOWN(gc) (gamekeydown[gamecontrol[gc][0]] || gamekeydown[gamecontrol[gc][1]])
-#define PLAYER2INPUTDOWN(gc) (gamekeydown[gamecontrolbis[gc][0]] || gamekeydown[gamecontrolbis[gc][1]])
-#define PLAYERINPUTDOWN(p, gc) ((p) == 2 ? PLAYER2INPUTDOWN(gc) : PLAYER1INPUTDOWN(gc))
+extern INT32 gamecontrol[NUM_GAMECONTROLS][MAX_CONTROLKEYS];
+extern INT32 gamecontrolbis[NUM_GAMECONTROLS][MAX_CONTROLKEYS]; // secondary splitscreen player
+extern INT32 gamecontroldefault[num_gamecontrolschemes][NUM_GAMECONTROLS][MAX_CONTROLKEYS]; // default control storage, use 0 (gcs_custom) for memory retention
+extern INT32 gamecontrolbisdefault[num_gamecontrolschemes][NUM_GAMECONTROLS][MAX_CONTROLKEYS];
+
+boolean PLAYERINPUTDOWN(INT32 p, INT32 gc);
 
 #define num_gcl_tutorial_check 6
 #define num_gcl_tutorial_used 8
@@ -186,15 +187,14 @@ const char *G_KeyNumToName(INT32 keynum);
 INT32 G_KeyNameToNum(const char *keystr);
 
 // detach any keys associated to the given game control
-void G_ClearControlKeys(INT32 (*setupcontrols)[2], INT32 control);
+void G_ClearControlKeys(INT32 (*setupcontrols)[MAX_CONTROLKEYS], INT32 control);
 void G_ClearAllControlKeys(void);
 void Command_Setcontrol_f(void);
 void Command_Setcontrol2_f(void);
 void G_DefineDefaultControls(void);
-INT32 G_GetControlScheme(INT32 (*fromcontrols)[2], const INT32 *gclist, INT32 gclen);
-void G_CopyControls(INT32 (*setupcontrols)[2], INT32 (*fromcontrols)[2], const INT32 *gclist, INT32 gclen);
-void G_SaveKeySetting(FILE *f, INT32 (*fromcontrols)[2], INT32 (*fromcontrolsbis)[2]);
-INT32 G_CheckDoubleUsage(INT32 keynum, boolean modify);
+INT32 G_GetControlScheme(INT32 (*fromcontrols)[MAX_CONTROLKEYS], const INT32 *gclist, INT32 gclen);
+void G_CopyControls(INT32 (*setupcontrols)[MAX_CONTROLKEYS], INT32 (*fromcontrols)[MAX_CONTROLKEYS], const INT32 *gclist, INT32 gclen);
+void G_SaveKeySetting(FILE *f, INT32 (*fromcontrols)[MAX_CONTROLKEYS], INT32 (*fromcontrolsbis)[MAX_CONTROLKEYS]);
 
 // sets the members of a mouse_t given position deltas
 void G_SetMouseDeltas(INT32 dx, INT32 dy, UINT8 ssplayer);

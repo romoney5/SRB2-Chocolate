@@ -43,10 +43,10 @@ INT32 joyxmove[JOYAXISSET], joyymove[JOYAXISSET], joy2xmove[JOYAXISSET], joy2ymo
 UINT8 gamekeydown[NUMINPUTS];
 
 // two key codes (or virtual key) per game control
-INT32 gamecontrol[NUM_GAMECONTROLS][2];
-INT32 gamecontrolbis[NUM_GAMECONTROLS][2]; // secondary splitscreen player
-INT32 gamecontroldefault[num_gamecontrolschemes][NUM_GAMECONTROLS][2]; // default control storage, use 0 (gcs_custom) for memory retention
-INT32 gamecontrolbisdefault[num_gamecontrolschemes][NUM_GAMECONTROLS][2];
+INT32 gamecontrol[NUM_GAMECONTROLS][MAX_CONTROLKEYS];
+INT32 gamecontrolbis[NUM_GAMECONTROLS][MAX_CONTROLKEYS]; // secondary splitscreen player
+INT32 gamecontroldefault[num_gamecontrolschemes][NUM_GAMECONTROLS][MAX_CONTROLKEYS]; // default control storage, use 0 (gcs_custom) for memory retention
+INT32 gamecontrolbisdefault[num_gamecontrolschemes][NUM_GAMECONTROLS][MAX_CONTROLKEYS];
 
 // lists of GC codes for selective operation
 const INT32 gcl_tutorial_check[num_gcl_tutorial_check] = {
@@ -101,6 +101,29 @@ static dclick_t joy2dclicks[JOYBUTTONS + JOYHATS*4];
 
 // protos
 static UINT8 G_CheckDoubleClick(UINT8 state, dclick_t *dt);
+
+boolean PLAYERINPUTDOWN(INT32 p, INT32 gc)
+{
+	INT32 (*controls)[MAX_CONTROLKEYS];
+
+	if (p == 1)
+		controls = gamecontrol;
+	else
+		controls = gamecontrolbis;
+
+	for (size_t i = 0; i < MAX_CONTROLKEYS; i++)
+	{
+		INT32 control = controls[gc][i];
+
+		if (gamekeydown[control])
+			return true;
+
+		if (control == 0)
+			return false;
+	}
+
+	return false;
+}
 
 //
 // Remaps the inputs to game controls.
@@ -610,10 +633,10 @@ static const char *gamecontrolname[NUM_GAMECONTROLS] =
 //
 // Detach any keys associated to the given game control
 // - pass the pointer to the gamecontrol table for the player being edited
-void G_ClearControlKeys(INT32 (*setupcontrols)[2], INT32 control)
+void G_ClearControlKeys(INT32 (*setupcontrols)[MAX_CONTROLKEYS], INT32 control)
 {
-	setupcontrols[control][0] = KEY_NULL;
-	setupcontrols[control][1] = KEY_NULL;
+	for (size_t i = 0; i < MAX_CONTROLKEYS; i++)
+		setupcontrols[control][i] = KEY_NULL;
 }
 
 void G_ClearAllControlKeys(void)
@@ -777,7 +800,7 @@ void G_DefineDefaultControls(void)
 	}
 }
 
-INT32 G_GetControlScheme(INT32 (*fromcontrols)[2], const INT32 *gclist, INT32 gclen)
+INT32 G_GetControlScheme(INT32 (*fromcontrols)[MAX_CONTROLKEYS], const INT32 *gclist, INT32 gclen)
 {
 	INT32 i, j, gc;
 	boolean skipscheme;
@@ -804,84 +827,51 @@ INT32 G_GetControlScheme(INT32 (*fromcontrols)[2], const INT32 *gclist, INT32 gc
 	return gcs_custom;
 }
 
-void G_CopyControls(INT32 (*setupcontrols)[2], INT32 (*fromcontrols)[2], const INT32 *gclist, INT32 gclen)
+void G_CopyControls(INT32 (*setupcontrols)[MAX_CONTROLKEYS], INT32 (*fromcontrols)[MAX_CONTROLKEYS], const INT32 *gclist, INT32 gclen)
 {
 	INT32 i, gc;
 
 	for (i = 0; i < (gclist && gclen ? gclen : NUM_GAMECONTROLS); i++)
 	{
 		gc = (gclist && gclen) ? gclist[i] : i;
-		setupcontrols[gc][0] = fromcontrols[gc][0];
-		setupcontrols[gc][1] = fromcontrols[gc][1];
+
+		for (size_t n = 0; n < MAX_CONTROLKEYS; n++)
+			setupcontrols[gc][n] = fromcontrols[gc][n];
 	}
 }
 
-void G_SaveKeySetting(FILE *f, INT32 (*fromcontrols)[2], INT32 (*fromcontrolsbis)[2])
+void G_SaveKeySetting(FILE *f, INT32 (*fromcontrols)[MAX_CONTROLKEYS], INT32 (*fromcontrolsbis)[MAX_CONTROLKEYS])
 {
-	INT32 i;
-
-	for (i = 1; i < NUM_GAMECONTROLS; i++)
+	for (INT32 player = 0; player < 2; player++)
 	{
-		fprintf(f, "setcontrol \"%s\" \"%s\"", gamecontrolname[i],
-			G_KeyNumToName(fromcontrols[i][0]));
+		INT32 (*copy_from)[MAX_CONTROLKEYS] = player == 0 ? fromcontrols : fromcontrolsbis;
 
-		if (fromcontrols[i][1])
-			fprintf(f, " \"%s\"\n", G_KeyNumToName(fromcontrols[i][1]));
-		else
-			fprintf(f, "\n");
-	}
-
-	for (i = 1; i < NUM_GAMECONTROLS; i++)
-	{
-		fprintf(f, "setcontrol2 \"%s\" \"%s\"", gamecontrolname[i],
-			G_KeyNumToName(fromcontrolsbis[i][0]));
-
-		if (fromcontrolsbis[i][1])
-			fprintf(f, " \"%s\"\n", G_KeyNumToName(fromcontrolsbis[i][1]));
-		else
-			fprintf(f, "\n");
-	}
-}
-
-INT32 G_CheckDoubleUsage(INT32 keynum, boolean modify)
-{
-	INT32 result = GC_NULL;
-	if (cv_controlperkey.value == 1)
-	{
-		INT32 i;
-		for (i = 0; i < NUM_GAMECONTROLS; i++)
+		for (INT32 i = 1; i < NUM_GAMECONTROLS; i++)
 		{
-			if (gamecontrol[i][0] == keynum)
+			fprintf(f, "setcontrol");
+
+			if (player > 0)
+				fprintf(f, "%d", player + 1);
+
+			fprintf(f, " \"%s\"", gamecontrolname[i]);
+
+			for (INT32 n = 0; n < MAX_CONTROLKEYS; n++)
 			{
-				result = i;
-				if (modify) gamecontrol[i][0] = KEY_NULL;
+				if (n > 0 && copy_from[i][n] == 0)
+					break;
+
+				fprintf(f, " \"%s\"", G_KeyNumToName(copy_from[i][n]));
 			}
-			if (gamecontrol[i][1] == keynum)
-			{
-				result = i;
-				if (modify) gamecontrol[i][1] = KEY_NULL;
-			}
-			if (gamecontrolbis[i][0] == keynum)
-			{
-				result = i;
-				if (modify) gamecontrolbis[i][0] = KEY_NULL;
-			}
-			if (gamecontrolbis[i][1] == keynum)
-			{
-				result = i;
-				if (modify) gamecontrolbis[i][1] = KEY_NULL;
-			}
-			if (result && !modify)
-				return result;
+
+			fprintf(f, "\n");
 		}
 	}
-	return result;
 }
 
-static INT32 G_FilterKeyByVersion(INT32 numctrl, INT32 keyidx, INT32 player, INT32 *keynum1, INT32 *keynum2, boolean *nestedoverride)
+static void G_FilterKeysByVersion(INT32 numctrl, INT32 player, INT32 *keynums, INT32 keynums_length, boolean *nestedoverride)
 {
 	// Special case: ignore KEY_PAUSE because it's hardcoded
-	if (keyidx == 0 && *keynum1 == KEY_PAUSE)
+	/*if (keyidx == 0 && *keynum1 == KEY_PAUSE)
 	{
 		if (*keynum2 != KEY_PAUSE)
 		{
@@ -893,112 +883,21 @@ static INT32 G_FilterKeyByVersion(INT32 numctrl, INT32 keyidx, INT32 player, INT
 	}
 	else if (keyidx == 1 && *keynum2 == KEY_PAUSE)
 		return -1; // skip setting control
-
-	if (GETMAJOREXECVERSION(cv_execversion.value) < 27 && ( // v2.1.22
-		numctrl == GC_WEAPONNEXT || numctrl == GC_WEAPONPREV || numctrl == GC_TOSSFLAG ||
-		numctrl == GC_SPIN || numctrl == GC_CAMRESET || numctrl == GC_JUMP ||
-		numctrl == GC_PAUSE || numctrl == GC_SYSTEMMENU || numctrl == GC_CAMTOGGLE ||
-		numctrl == GC_SCREENSHOT || numctrl == GC_TALKKEY || numctrl == GC_SCORES ||
-		numctrl == GC_CENTERVIEW
-	))
-	{
-		INT32 keynum = 0, existingctrl = 0;
-		INT32 defaultkey;
-		boolean defaultoverride = false;
-
-		// get the default gamecontrol
-		if (player == 0 && numctrl == GC_SYSTEMMENU)
-			defaultkey = gamecontrol[numctrl][0];
-		else
-			defaultkey = (player == 1 ? gamecontrolbis[numctrl][0] : gamecontrol[numctrl][1]);
-
-		// Assign joypad button defaults if there is an open slot.
-		// At this point, gamecontrol/bis should have the default controls
-		// (unless LOADCONFIG is being run)
-		//
-		// If the player runs SETCONTROL in-game, this block should not be reached
-		// because EXECVERSION is locked onto the latest version.
-		if (keyidx == 0 && !*keynum1)
-		{
-			if (*keynum2) // push keynum2 down; this is an edge case
-			{
-				*keynum1 = *keynum2;
-				*keynum2 = 0;
-				keynum = *keynum1;
-			}
-			else
-			{
-				keynum = defaultkey;
-				defaultoverride = true;
-			}
-		}
-		else if (keyidx == 1 && (!*keynum2 || (!*keynum1 && *keynum2))) // last one is the same edge case as above
-		{
-			keynum = defaultkey;
-			defaultoverride = true;
-		}
-		else // default to the specified keynum
-			keynum = (keyidx == 1 ? *keynum2 : *keynum1);
-
-		// Did our last call override keynum2?
-		if (*nestedoverride)
-		{
-			defaultoverride = true;
-			*nestedoverride = false;
-		}
-
-		// Fill keynum2 with the default control
-		if (keyidx == 0 && !*keynum2)
-		{
-			*keynum2 = defaultkey;
-			// Tell the next call that this is an override
-			*nestedoverride = true;
-
-			// if keynum2 already matches keynum1, we probably recursed
-			// so unset it
-			if (*keynum1 == *keynum2)
-			{
-				*keynum2 = 0;
-				*nestedoverride = false;
-		}
-		}
-
-		// check if the key is being used somewhere else before passing it
-		// pass it through if it's the same numctrl. This is an edge case -- when using
-		// LOADCONFIG, gamecontrol is not reset with default.
-		//
-		// Also, only check if we're actually overriding, to preserve behavior where
-		// config'd keys overwrite default keys.
-		if (defaultoverride)
-			existingctrl = G_CheckDoubleUsage(keynum, false);
-
-		if (keynum && (!existingctrl || existingctrl == numctrl))
-			return keynum;
-		else if (keyidx == 0 && *keynum2)
-		{
-			// try it again and push down keynum2
-			*keynum1 = *keynum2;
-			*keynum2 = 0;
-			return G_FilterKeyByVersion(numctrl, keyidx, player, keynum1, keynum2, nestedoverride);
-			// recursion *should* be safe because we only assign keynum2 to a joy default
-			// and then clear it if we find that keynum1 already has the joy default.
-		}
-		else
-			return 0;
-	}
+		*/
 
 	// All's good, so pass the keynum as-is
-	if (keyidx == 1)
-		return *keynum2;
-	else //if (keyidx == 0)
-		return *keynum1;
+	return;
 }
 
-static void setcontrol(INT32 (*gc)[2])
+static void setcontrol(INT32 (*gc)[MAX_CONTROLKEYS])
 {
 	INT32 numctrl;
 	const char *namectrl;
-	INT32 keynum, keynum1, keynum2 = 0;
+	INT32 keynum = 0;
+
+	INT32 keynums[MAX_CONTROLKEYS];
+	INT32 keynums_amount = 0;
+
 	INT32 player = ((void*)gc == (void*)&gamecontrolbis ? 1 : 0);
 	boolean nestedoverride = false;
 
@@ -1013,42 +912,24 @@ static void setcontrol(INT32 (*gc)[2])
 		CONS_Printf(M_GetText("Control '%s' unknown\n"), namectrl);
 		return;
 	}
-	keynum1 = G_KeyNameToNum(COM_Argv(2));
-	if (COM_Argc() > 3)
-		keynum2 = G_KeyNameToNum(COM_Argv(3));
-	keynum = G_FilterKeyByVersion(numctrl, 0, player, &keynum1, &keynum2, &nestedoverride);
 
-	if (keynum >= 0)
+	keynums_amount = min(MAX_CONTROLKEYS, COM_Argc() - 2);
+
+	for (size_t i = 0; i < keynums_amount; i++)
 	{
-		(void)G_CheckDoubleUsage(keynum, true);
-
-		// if keynum was rejected, try it again with keynum2
-		if (!keynum && keynum2)
-		{
-			keynum1 = keynum2; // push down keynum2
-			keynum2 = 0;
-			keynum = G_FilterKeyByVersion(numctrl, 0, player, &keynum1, &keynum2, &nestedoverride);
-			if (keynum >= 0)
-				(void)G_CheckDoubleUsage(keynum, true);
-		}
+		keynums[i] = G_KeyNameToNum(COM_Argv(2 + i));
 	}
+	
+	G_FilterKeysByVersion(numctrl, player, keynums, keynums_amount, &nestedoverride);
 
-	if (keynum >= 0)
-		gc[numctrl][0] = keynum;
-
-	if (keynum2)
+	// apply the controls
+	for (size_t i = 0; i < MAX_CONTROLKEYS; i++)
 	{
-		keynum = G_FilterKeyByVersion(numctrl, 1, player, &keynum1, &keynum2, &nestedoverride);
-		if (keynum >= 0)
-		{
-			if (keynum != gc[numctrl][0])
-				gc[numctrl][1] = keynum;
-			else
-				gc[numctrl][1] = 0;
-		}
+		if (i < keynums_amount)
+			gc[numctrl][i] = keynums[i];
+		else
+			gc[numctrl][i] = 0;
 	}
-	else
-		gc[numctrl][1] = 0;
 }
 
 void Command_Setcontrol_f(void)
@@ -1057,9 +938,9 @@ void Command_Setcontrol_f(void)
 
 	na = (INT32)COM_Argc();
 
-	if (na != 3 && na != 4)
+	if (na < 3)
 	{
-		CONS_Printf(M_GetText("setcontrol <controlname> <keyname> [<2nd keyname>]: set controls for player 1\n"));
+		CONS_Printf(M_GetText("setcontrol <controlname> <keyname> [<2nd keyname>] ...: set controls for player 1\n"));
 		return;
 	}
 
@@ -1072,9 +953,9 @@ void Command_Setcontrol2_f(void)
 
 	na = (INT32)COM_Argc();
 
-	if (na != 3 && na != 4)
+	if (na < 3)
 	{
-		CONS_Printf(M_GetText("setcontrol2 <controlname> <keyname> [<2nd keyname>]: set controls for player 2\n"));
+		CONS_Printf(M_GetText("setcontrol2 <controlname> <keyname> [<2nd keyname>] ...: set controls for player 2\n"));
 		return;
 	}
 
