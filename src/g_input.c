@@ -868,27 +868,6 @@ void G_SaveKeySetting(FILE *f, INT32 (*fromcontrols)[MAX_CONTROLKEYS], INT32 (*f
 	}
 }
 
-static void G_FilterKeysByVersion(INT32 numctrl, INT32 player, INT32 *keynums, INT32 keynums_length, boolean *nestedoverride)
-{
-	// Special case: ignore KEY_PAUSE because it's hardcoded
-	/*if (keyidx == 0 && *keynum1 == KEY_PAUSE)
-	{
-		if (*keynum2 != KEY_PAUSE)
-		{
-			*keynum1 = *keynum2; // shift down keynum2 and continue
-			*keynum2 = 0;
-		}
-		else
-			return -1; // skip setting control
-	}
-	else if (keyidx == 1 && *keynum2 == KEY_PAUSE)
-		return -1; // skip setting control
-		*/
-
-	// All's good, so pass the keynum as-is
-	return;
-}
-
 static void setcontrol(INT32 (*gc)[MAX_CONTROLKEYS])
 {
 	INT32 numctrl;
@@ -919,8 +898,6 @@ static void setcontrol(INT32 (*gc)[MAX_CONTROLKEYS])
 	{
 		keynums[i] = G_KeyNameToNum(COM_Argv(2 + i));
 	}
-	
-	G_FilterKeysByVersion(numctrl, player, keynums, keynums_amount, &nestedoverride);
 
 	// apply the controls
 	for (size_t i = 0; i < MAX_CONTROLKEYS; i++)

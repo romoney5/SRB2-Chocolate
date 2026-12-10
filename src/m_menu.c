@@ -13769,10 +13769,9 @@ static void M_DrawControl(void)
 
 		if (currentMenu->menuitems[i].status == IT_CONTROL)
 		{
-			V_DrawString(x, y, ((i == itemOn) ? MENUCOLOR : 0)|MENUCAPS, currentMenu->menuitems[i].text);
-			/*keys[0] = setupcontrols[currentMenu->menuitems[i].alphaKey][0];
-			keys[1] = setupcontrols[currentMenu->menuitems[i].alphaKey][1];*/
 			INT32 *keys = setupcontrols[currentMenu->menuitems[i].alphaKey];
+
+			V_DrawString(x, y, ((i == itemOn) ? MENUCOLOR : 0)|MENUCAPS, currentMenu->menuitems[i].text);
 
 			tmp[0] = '\0';
 
@@ -13787,9 +13786,7 @@ static void M_DrawControl(void)
 					if (keys[i] != KEY_NULL)
 					{
 						if (i > 0)
-						{
 							strcat(tmp, ", ");
-						}
 
 						strcat(tmp, G_KeyNumToName(keys[i]));
 					}
@@ -13817,14 +13814,11 @@ static void M_DrawControl(void)
 #undef controlbuffer
 
 static INT32 controltochange;
-static char controltochangetext[33];
 
 static INT32 pressing_keys[MAX_CONTROLKEYS];
 
 static void M_ChangecontrolResponse(event_t *ev)
 {
-	INT32        control;
-	INT32        found;
 	INT32        ch = ev->key;
 
 	// ESCAPE cancels; dummy out PAUSE
@@ -13887,50 +13881,12 @@ static void M_ChangecontrolResponse(event_t *ev)
 			default:
 				break;
 		}
-		/*
-		control = controltochange;
-
-		// check if we already entered this key
-		found = -1;
-		if (setupcontrols[control][0] ==ch)
-			found = 0;
-		else if (setupcontrols[control][1] ==ch)
-			found = 1;
-		if (found >= 0)
-		{
-			// replace mouse and joy clicks by double clicks
-			if (ch >= KEY_MOUSE1 && ch <= KEY_MOUSE1+MOUSEBUTTONS)
-				setupcontrols[control][found] = ch-KEY_MOUSE1+KEY_DBLMOUSE1;
-			else if (ch >= KEY_JOY1 && ch <= KEY_JOY1+JOYBUTTONS)
-				setupcontrols[control][found] = ch-KEY_JOY1+KEY_DBLJOY1;
-			else if (ch >= KEY_2MOUSE1 && ch <= KEY_2MOUSE1+MOUSEBUTTONS)
-				setupcontrols[control][found] = ch-KEY_2MOUSE1+KEY_DBL2MOUSE1;
-			else if (ch >= KEY_2JOY1 && ch <= KEY_2JOY1+JOYBUTTONS)
-				setupcontrols[control][found] = ch-KEY_2JOY1+KEY_DBL2JOY1;
-		}
-		else
-		{
-			// check if change key1 or key2, or replace the two by the new
-			found = 0;
-			if (setupcontrols[control][0] == KEY_NULL)
-				found++;
-			if (setupcontrols[control][1] == KEY_NULL)
-				found++;
-			if (found == 2)
-			{
-				found = 0;
-				setupcontrols[control][1] = KEY_NULL;  //replace key 1,clear key2
-			}
-			//(void)G_CheckDoubleUsage(ch, true); // romoney5 TODO
-			setupcontrols[control][found] = ch;
-		}
-		*/
 
 		return;
 	}
 	else if (ch == KEY_PAUSE)
 	{
-		// This buffer assumes a 125-character message plus a 32-character control name (per controltochangetext buffer size)
+		// This buffer assumes a 125-character message plus a 32-character control name
 		static char tmp[158];
 		menu_t *prev = currentMenu->prevMenu;
 
@@ -13957,7 +13913,7 @@ static void M_ChangecontrolResponse(event_t *ev)
 
 static void M_ChangeControl(INT32 choice)
 {
-	// This buffer assumes a 35-character message (per below) plus a max control name limit of 32 chars (per controltochangetext)
+	// This buffer assumes a 35-character message (per below) plus a max control name limit of 32 chars
 	// If you change the below message, then change the size of this buffer!
 	// romoney5: alright
 	static char tmp[512];
@@ -13971,9 +13927,8 @@ static void M_ChangeControl(INT32 choice)
 	}
 
 	controltochange = currentMenu->menuitems[choice].alphaKey;
-	sprintf(tmp, M_GetText("Press the new keys for\n%s.\nESC to Cancel"),
+	sprintf(tmp, M_GetText("Press and hold the new keys for\n%s.\n\nESC to cancel"),
 		currentMenu->menuitems[choice].text);
-	strlcpy(controltochangetext, currentMenu->menuitems[choice].text, 33);
 
 	M_StartMessage(tmp, M_ChangecontrolResponse, MM_EVENTHANDLER);
 }
