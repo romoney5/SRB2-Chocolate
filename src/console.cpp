@@ -94,6 +94,9 @@ static INT32 console_input_completion_num = -1; // selected completion (completi
 static std::string console_input_completion_base = console_input; // unmodified string for completions
 static std::vector<std::pair<std::string, INT32>> console_input_completions = {}; // displayed suggestions, refreshed on character typed
 
+static INT32 console_scroll = 0; // total console scrolling
+static INT32 console_scroll_velocity = 0; // scroll velocity
+
 
 // how many seconds the hud messages lasts on the screen
 // CV_Unsigned can overflow when multiplied by TICRATE later, so let's use a 3-year limit instead
@@ -752,6 +755,12 @@ boolean CON_Responder(event_t *ev)
 
 			break;
 		}
+		case KEY_MOUSEWHEELUP: case KEY_PGUP:
+			console_scroll_velocity = FRACUNIT * 5;
+			break;
+		case KEY_MOUSEWHEELDOWN: case KEY_PGDN:
+			console_scroll_velocity = -FRACUNIT * 5;
+			break;
 		}
 	}
 
@@ -1044,18 +1053,25 @@ static fixed_t (*GetCurrentEasingFunction(void))(fixed_t, fixed_t, fixed_t)
 }
 
 // wrap an std::string by character
-static std::pair<std::string, INT32> WrapString(std::string string, INT32 length, INT32 text_scale, fontdef_t font)
+static std::vector<std::string> WrapString(std::string string, INT32 length, INT32 text_scale, fontdef_t font)
 {
-	std::string wrapped = string;
 	INT32 width = 0;
-	INT32 lines = 0;
+	std::vector<std::string> lines = { "" };
 
-	for (size_t i = 0; i < wrapped.length(); i++)
+	// preserve color across lines
+	char color_char = 0x80;
+
+	for (size_t i = 0; i < string.length(); i++)
 	{
-		char character_id = wrapped[i];
+		char character_id = string[i];
 
 		if (character_id & 0x80)
+		{
+			lines.front() += character_id;
+			color_char = character_id;
+
 			continue;
+		}
 
 		patch_t *character = font.chars[character_id - FONTSTART];
 
@@ -1068,21 +1084,18 @@ static std::pair<std::string, INT32> WrapString(std::string string, INT32 length
 		{
 			width = 0;
 
-			if (character)
-			{
-				wrapped.insert(i, "\n");
-				i++;
-			}
-			else
-			{
-				wrapped[i] = '\n';
-			}
-
-			lines += 1;
+			// new line
+			lines.emplace(lines.begin(), "");
+			lines.front() += color_char;
+			lines.front() += character_id;
+		}
+		else
+		{
+			lines.front() += character_id;
 		}
 	}
 
-	return { wrapped, lines };
+	return lines;
 }
 
 // draw the console background, text, and prompt if enough place
@@ -1119,12 +1132,26 @@ static void CON_DrawConsole(void)
 
 		fixed_t text_scale = vid.meddup;
 		fixed_t text_spacing = (font.linespacing - 2) * text_scale;
-		fixed_t text_real_spacing = font.linespacing * text_scale;
 		fixed_t text_height = 8 * text_scale;
 
 		fixed_t background_padding = (cons_spacing.value * 4 + 2) * vid.dup;
 		fixed_t text_x = spacing_side + background_padding, text_y = console_animation_eased + background_height - text_height - background_padding;
-		fixed_t log_text_y = text_y;
+		fixed_t log_text_y = text_y + console_scroll - text_height;
+
+		console_scroll += FixedMul(console_scroll_velocity * 4, delta) / FRACUNIT;
+		console_scroll = max(console_scroll, 0);
+
+		if (console_scroll_velocity > 0)
+		{
+			console_scroll_velocity = max(console_scroll_velocity - delta, 0);
+		}
+		else
+		{
+			console_scroll_velocity = min(console_scroll_velocity + delta, 0);
+		}
+
+		INT32 small_background_height = text_height * 2 + (4 * text_scale);
+		INT32 small_background_y = console_animation_eased + background_height - small_background_height;
 
 		INT32 flags = V_NOSCALESTART | V_ALLOWLOWERCASE | V_MEDSCALEPATCH;
 
@@ -1139,17 +1166,21 @@ static void CON_DrawConsole(void)
 				continue;
 
 			// now, i WOULD use V_FontWordWrap but it has issues that require a custom version
-			auto wrapped = WrapString(line, vid.width - spacing_side - background_padding - text_x, text_scale, font);
+			std::vector wrapped = WrapString(line, vid.width - spacing_side - background_padding - text_x, text_scale, font);
 
-			log_text_y -= text_real_spacing * wrapped.second;
+			for (std::string sub_line : wrapped)
+			{
+				if (log_text_y - text_height < small_background_y)
+					V_DrawFontString(text_x, log_text_y - text_height, flags, FRACUNIT, FRACUNIT, sub_line.c_str(), font);
 
-			V_DrawFontString(text_x, log_text_y - text_height, flags, FRACUNIT, FRACUNIT, wrapped.first.c_str(), font);
-
-			log_text_y -= text_spacing;
+				log_text_y -= text_spacing;
+			}
 		}
 
 		std::string display_input = CON_PROMPTCHAR + console_input;
 		std::string display_placeholder = CON_PROMPTCHAR "Type a command...";
+
+		V_DrawFill(spacing_side, small_background_y, vid.width - spacing_side * 2, small_background_height, GetConsoleBackgroundColor(cons_backcolor.value) | V_NOSCALEPATCH | V_NOSCALESTART);
 
 		if (console_input.empty())
 		{
