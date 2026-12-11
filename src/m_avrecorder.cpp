@@ -59,7 +59,6 @@ enum : int32_t
 	kBase, // smallest version maintaining aspect ratio, vid.width / vid.dupx
 	kBase2x,
 	kBase4x,
-	kWindow, // window size (monitor in fullscreen), vid.realwidth
 	kCustom, // webm_custom_resolution
 };
 
@@ -70,7 +69,6 @@ CV_PossibleValue_t webm_resolution_cons_t[] = {
 	{Res::kBase, "Small"},
 	{Res::kBase2x, "Medium"},
 	{Res::kBase4x, "Large"},
-	{Res::kWindow, "Window"},
 	{Res::kCustom, "Custom"},
 	{0, NULL}};
 
@@ -141,11 +139,6 @@ static AVRecorder::Config configure()
 
 	case Res::kBase4x:
 		basex(4);
-		break;
-
-	case Res::kWindow:
-		v.width = vid.width;
-		v.height = vid.height;
 		break;
 
 	case Res::kCustom:
