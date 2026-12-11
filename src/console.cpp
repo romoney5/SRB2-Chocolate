@@ -579,7 +579,7 @@ boolean CON_Responder(event_t *ev)
 		}
 	}
 
-	if (ev->type == ev_text)
+	if (ev->type == ev_text && key >= FONTSTART)
 	{
 		if (!consoletoggle && console_on)
 		{
@@ -1075,7 +1075,7 @@ static std::vector<std::string> WrapString(std::string string, INT32 length, INT
 
 		patch_t *character = font.chars[character_id - FONTSTART];
 
-		if (character)
+		if (character && character_id >= FONTSTART)
 			width += character->width * text_scale;
 		else
 			width += font.spacewidth * text_scale;
