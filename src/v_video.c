@@ -80,8 +80,7 @@ consvar_t cv_msaturation = CVAR_INIT ("msaturation", "10", CV_SAVE|CV_CALL, satu
 static CV_PossibleValue_t constextsize_cons_t[] = {
 	{V_NOSCALEPATCH, "Small"}, {V_SMALLSCALEPATCH, "Medium"}, {V_MEDSCALEPATCH, "Large"}, {0, "Huge"},
 	{0, NULL}};
-static void CV_constextsize_OnChange(void);
-consvar_t cv_constextsize = CVAR_INIT ("con_textsize", "Medium", CV_SAVE|CV_CALL, constextsize_cons_t, CV_constextsize_OnChange);
+consvar_t cv_constextsize = CVAR_INIT ("con_textsize", "Medium", CV_SAVE, constextsize_cons_t, NULL);
 
 consvar_t cv_menucaps = CVAR_INIT ("menucaps", "On", CV_SAVE|CV_CLIENT, CV_OnOff, NULL);
 
@@ -458,12 +457,6 @@ static void CV_palette_OnChange(void)
 	// reload palette
 	LoadMapPalette();
 	V_SetPalette(0);
-}
-
-static void CV_constextsize_OnChange(void)
-{
-	if (!con_refresh)
-		con_recalc = true;
 }
 
 
@@ -1359,232 +1352,6 @@ void V_DrawFill(INT32 x, INT32 y, INT32 w, INT32 h, INT32 c)
 	}
 }
 
-#ifdef HWRENDER
-// This is now a function since it's otherwise repeated 2 times and honestly looks retarded:
-static UINT32 V_GetHWConsBackColor(void)
-{
-	UINT8 r, g, b;
-	switch (cons_backcolor.value)
-	{
-		case 0:		r = 0xff; g = 0xff; b = 0xff;	break; 	// White
-		case 1:		r = 0x01; g = 0x01; b = 0x01;	break; 	// Black -- it was gray, not totally black
-		case 2:		r = 0xde; g = 0xb8; b = 0x87;	break;	// Sepia
-		case 3:		r = 0x40; g = 0x20; b = 0x10;	break; 	// Brown
-		case 4:		r = 0xfa; g = 0x80; b = 0x72;	break; 	// Pink
-		case 5:		r = 0xff; g = 0x69; b = 0xb4;	break; 	// Raspberry
-		case 6:		r = 0xff; g = 0x00; b = 0x00;	break; 	// Red
-		case 7:		r = 0xff; g = 0xd6; b = 0x83;	break;	// Creamsicle
-		case 8:		r = 0xff; g = 0x80; b = 0x00;	break; 	// Orange
-		case 9:		r = 0xda; g = 0xa5; b = 0x20;	break; 	// Gold
-		case 10:	r = 0x80; g = 0x80; b = 0x00;	break; 	// Yellow
-		case 11:	r = 0x00; g = 0xff; b = 0x00;	break; 	// Emerald
-		case 12:	r = 0x00; g = 0x80; b = 0x00;	break; 	// Green
-		case 13:	r = 0x40; g = 0x80; b = 0xff;	break; 	// Cyan
-		case 14:	r = 0x46; g = 0x82; b = 0xb4;	break; 	// Steel
-		case 15:	r = 0x1e; g = 0x90; b = 0xff;	break;	// Periwinkle
-		case 16:	r = 0x00; g = 0x00; b = 0xff;	break; 	// Blue
-		case 17:	r = 0xff; g = 0x00; b = 0xff;	break; 	// Purple
-		case 18:	r = 0xee; g = 0x82; b = 0xee;	break; 	// Lavender
-		case 19:	r = 0x80; g = 0x80; b = 0x80;	break; 	// Gray
-		// Default green
-		default:	r = 0x00; g = 0x80; b = 0x00;	break;
-	}
-	V_CubeApply(&r, &g, &b);
-	return (r << 24) | (g << 16) | (b << 8);
-}
-#endif
-
-
-// THANK YOU MPC!!!
-// and thanks toaster for cleaning it up.
-
-void V_DrawFillConsoleMap(INT32 x, INT32 y, INT32 w, INT32 h, INT32 c)
-{
-	UINT8 *dest;
-	const UINT8 *deststop;
-	INT32 u;
-	UINT8 *fadetable;
-	UINT32 alphalevel = 0;
-	UINT8 perplayershuffle = 0;
-
-	if (rendermode == render_none)
-		return;
-
-#ifdef HWRENDER
-	if (rendermode == render_opengl)
-	{
-		UINT32 hwcolor = V_GetHWConsBackColor();
-		HWR_DrawConsoleFill(x, y, w, h, c, hwcolor);	// we still use the regular color stuff but only for flags. actual draw color is "hwcolor" for this.
-		return;
-	}
-#endif
-
-	if ((alphalevel = ((c & V_ALPHAMASK) >> V_ALPHASHIFT)))
-	{
-		if (alphalevel == 10) // V_HUDTRANSHALF
-			alphalevel = hudminusalpha[st_translucency];
-		else if (alphalevel == 11) // V_HUDTRANS
-			alphalevel = 10 - st_translucency;
-		else if (alphalevel == 12) // V_HUDTRANSDOUBLE
-			alphalevel = hudplusalpha[st_translucency];
-
-		if (alphalevel >= 10)
-			return; // invis
-	}
-
-	if (splitscreen && (c & V_PERPLAYER))
-	{
-		fixed_t adjusty = ((c & V_NOSCALESTART) ? vid.height : BASEVIDHEIGHT)>>1;
-		h >>= 1;
-		y >>= 1;
-#ifdef QUADS
-		if (splitscreen > 1) // 3 or 4 players
-		{
-			fixed_t adjustx = ((c & V_NOSCALESTART) ? vid.height : BASEVIDHEIGHT)>>1;
-			w >>= 1;
-			x >>= 1;
-			if (stplyr == &players[displayplayer])
-			{
-				if (!(c & (V_SNAPTOTOP|V_SNAPTOBOTTOM)))
-					perplayershuffle |= 1;
-				if (!(c & (V_SNAPTOLEFT|V_SNAPTORIGHT)))
-					perplayershuffle |= 4;
-				c &= ~V_SNAPTOBOTTOM|V_SNAPTORIGHT;
-			}
-			else if (stplyr == &players[secondarydisplayplayer])
-			{
-				if (!(c & (V_SNAPTOTOP|V_SNAPTOBOTTOM)))
-					perplayershuffle |= 1;
-				if (!(c & (V_SNAPTOLEFT|V_SNAPTORIGHT)))
-					perplayershuffle |= 8;
-				x += adjustx;
-				c &= ~V_SNAPTOBOTTOM|V_SNAPTOLEFT;
-			}
-			else if (stplyr == &players[thirddisplayplayer])
-			{
-				if (!(c & (V_SNAPTOTOP|V_SNAPTOBOTTOM)))
-					perplayershuffle |= 2;
-				if (!(c & (V_SNAPTOLEFT|V_SNAPTORIGHT)))
-					perplayershuffle |= 4;
-				y += adjusty;
-				c &= ~V_SNAPTOTOP|V_SNAPTORIGHT;
-			}
-			else //if (stplyr == &players[fourthdisplayplayer])
-			{
-				if (!(c & (V_SNAPTOTOP|V_SNAPTOBOTTOM)))
-					perplayershuffle |= 2;
-				if (!(c & (V_SNAPTOLEFT|V_SNAPTORIGHT)))
-					perplayershuffle |= 8;
-				x += adjustx;
-				y += adjusty;
-				c &= ~V_SNAPTOTOP|V_SNAPTOLEFT;
-			}
-		}
-		else
-#endif
-		// 2 players
-		{
-			if (stplyr == &players[displayplayer])
-			{
-				if (!(c & (V_SNAPTOTOP|V_SNAPTOBOTTOM)))
-					perplayershuffle |= 1;
-				c &= ~V_SNAPTOBOTTOM;
-			}
-			else //if (stplyr == &players[secondarydisplayplayer])
-			{
-				if (!(c & (V_SNAPTOTOP|V_SNAPTOBOTTOM)))
-					perplayershuffle |= 2;
-				y += adjusty;
-				c &= ~V_SNAPTOTOP;
-			}
-		}
-	}
-
-	if (!(c & V_NOSCALESTART))
-	{
-		x *= vid.dup;
-		y *= vid.dup;
-		w *= vid.dup;
-		h *= vid.dup;
-
-		// Center it if necessary
-		if (vid.width != BASEVIDWIDTH * vid.dup)
-		{
-			// dup adjustments pretend that screen width is BASEVIDWIDTH * dup,
-			// so center this imaginary screen
-			if (c & V_SNAPTORIGHT)
-				x += (vid.width - (BASEVIDWIDTH * vid.dup));
-			else if (!(c & V_SNAPTOLEFT))
-				x += (vid.width - (BASEVIDWIDTH * vid.dup)) / 2;
-			if (perplayershuffle & 4)
-				x -= (vid.width - (BASEVIDWIDTH * vid.dup)) / 4;
-			else if (perplayershuffle & 8)
-				x += (vid.width - (BASEVIDWIDTH * vid.dup)) / 4;
-		}
-		if (vid.height != BASEVIDHEIGHT * vid.dup)
-		{
-			// same thing here
-			if (c & V_SNAPTOBOTTOM)
-				y += (vid.height - (BASEVIDHEIGHT * vid.dup));
-			else if (!(c & V_SNAPTOTOP))
-				y += (vid.height - (BASEVIDHEIGHT * vid.dup)) / 2;
-			if (perplayershuffle & 1)
-				y -= (vid.height - (BASEVIDHEIGHT * vid.dup)) / 4;
-			else if (perplayershuffle & 2)
-				y += (vid.height - (BASEVIDHEIGHT * vid.dup)) / 4;
-		}
-	}
-
-	if (x >= vid.width || y >= vid.height)
-		return; // off the screen
-	if (x < 0) {
-		w += x;
-		x = 0;
-	}
-	if (y < 0) {
-		h += y;
-		y = 0;
-	}
-
-	if (w <= 0 || h <= 0)
-		return; // zero width/height wouldn't draw anything
-	if (x + w > vid.width)
-		w = vid.width-x;
-	if (y + h > vid.height)
-		h = vid.height-y;
-
-	dest = screens[0] + y*vid.width + x;
-	deststop = screens[0] + vid.rowbytes * vid.height;
-
-	c &= 255;
-
-	// Jimita (12-04-2018)
-	if (alphalevel)
-	{
-		fadetable = R_GetTranslucencyTable(alphalevel) + (c*256);
-		for (;(--h >= 0) && dest < deststop; dest += vid.width)
-		{
-			u = 0;
-			while (u < w)
-			{
-				dest[u] = fadetable[consolebgmap[dest[u]]];
-				u++;
-			}
-		}
-	}
-	else
-	{
-		for (;(--h >= 0) && dest < deststop; dest += vid.width)
-		{
-			u = 0;
-			while (u < w)
-			{
-				dest[u] = consolebgmap[dest[u]];
-				u++;
-			}
-		}
-	}
-}
 
 //
 // If color is 0x00 to 0xFF, draw transtable (strength range 0-9).
@@ -1865,27 +1632,6 @@ void V_DrawFadeScreen(UINT16 color, UINT8 strength)
 	}
 }
 
-// Simple translucency with one color, over a set number of lines starting from the top.
-void V_DrawFadeConsBack(INT32 plines)
-{
-	UINT8 *deststop, *buf;
-
-#ifdef HWRENDER // not win32 only 19990829 by Kin
-	if (rendermode == render_opengl)
-	{
-		UINT32 hwcolor = V_GetHWConsBackColor();
-		HWR_DrawConsoleBack(hwcolor, plines);
-		return;
-	}
-#endif
-
-	// heavily simplified -- we don't need to know x or y position,
-	// just the stop position
-	deststop = screens[0] + vid.rowbytes * min(plines, vid.height);
-	for (buf = screens[0]; buf < deststop; ++buf)
-		*buf = consolebgmap[*buf];
-}
-
 // Very similar to F_DrawFadeConsBack, except we draw from the middle(-ish) of the screen to the bottom.
 void V_DrawPromptBack(INT32 boxheight, INT32 color)
 {
@@ -1913,7 +1659,7 @@ void V_DrawPromptBack(INT32 boxheight, INT32 color)
 		switch (color)
 		{
 			case 0:		hwcolor = 0xffffff00;	break; 	// White
-			case 1:		hwcolor = 0x00000000;	break; 	// Black // Note this is different from V_DrawFadeConsBack
+			case 1:		hwcolor = 0x00000000;	break; 	// Black
 			case 2:		hwcolor = 0xdeb88700;	break;	// Sepia
 			case 3:		hwcolor = 0x40201000;	break; 	// Brown
 			case 4:		hwcolor = 0xfa807200;	break; 	// Pink
@@ -1940,7 +1686,7 @@ void V_DrawPromptBack(INT32 boxheight, INT32 color)
 	}
 #endif
 
-	CON_SetupBackColormapEx(color, true);
+	CON_SetupBackColormapEx(color);
 
 	// heavily simplified -- we don't need to know x or y position,
 	// just the start and stop positions
@@ -2099,27 +1845,40 @@ void V_DrawFontStringAtFixed(fixed_t x, fixed_t y, INT32 option, fixed_t pscale,
 	const char *ch = string;
 	INT32 charflags = (option & V_CHARCOLORMASK);
 	INT32 spacewidth = font.spacewidth, charwidth = 0;
+	INT32 dup;
 
 	INT32 lowercase = (option & V_ALLOWLOWERCASE);
 	option &= ~V_FLIP; // which is also shared with V_ALLOWLOWERCASE...
 
+	// romoney5: proper text scaling for the new console
+	dup = vid.dup;
+	if (option & V_SCALEPATCHMASK) switch (option & V_SCALEPATCHMASK)
+	{
+	case V_NOSCALEPATCH:
+		dup = 1;
+		break;
+	case V_SMALLSCALEPATCH:
+		dup = vid.smalldup;
+		break;
+	case V_MEDSCALEPATCH:
+		dup = vid.meddup;
+		break;
+	}
+
 	if (option & V_NOSCALESTART)
 	{
-		dupx = vid.dup<<FRACBITS;
-		dupy = vid.dup<<FRACBITS;
+		dupx = dup<<FRACBITS;
+		dupy = dup<<FRACBITS;
 		scrwidth = vid.width;
 	}
 	else
 	{
 		dupx = pscale;
 		dupy = vscale;
-		scrwidth = FixedDiv(vid.width<<FRACBITS, vid.dup);
+		scrwidth = FixedDiv(vid.width<<FRACBITS, dup);
 		left = (scrwidth - (BASEVIDWIDTH << FRACBITS))/2;
 		scrwidth -= left;
 	}
-
-	if (option & V_NOSCALEPATCH)
-		scrwidth *= vid.dup;
 
 	switch (option & V_SPACINGMASK) // TODO: 2.3: drop support for these crusty flags
 	{
@@ -2471,6 +2230,22 @@ INT32 V_FontStringWidth(const char *string, INT32 option, fontdef_t font)
 {
 	INT32 c, w = 0, wline = 0;
 	INT32 spacewidth = font.spacewidth, charwidth = 0;
+	INT32 dup;
+
+	// romoney5: proper text scaling for the new console
+	dup = vid.dup;
+	if (option & V_SCALEPATCHMASK) switch (option & V_SCALEPATCHMASK)
+	{
+	case V_NOSCALEPATCH:
+		dup = 1;
+		break;
+	case V_SMALLSCALEPATCH:
+		dup = vid.smalldup;
+		break;
+	case V_MEDSCALEPATCH:
+		dup = vid.meddup;
+		break;
+	}
 
 	switch (option & V_SPACINGMASK)
 	{
@@ -2506,7 +2281,7 @@ INT32 V_FontStringWidth(const char *string, INT32 option, fontdef_t font)
 	w = max(wline, w);
 
 	if (option & (V_NOSCALESTART|V_NOSCALEPATCH))
-		w *= vid.dup;
+		w *= dup;
 
 	return w;
 }

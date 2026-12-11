@@ -710,7 +710,7 @@
     <ClCompile Include="..\command.c">
       <Filter>H_Hud</Filter>
     </ClCompile>
-    <ClCompile Include="..\console.c">
+    <ClCompile Include="..\console.cpp">
       <Filter>H_Hud</Filter>
     </ClCompile>
     <ClCompile Include="..\hu_stuff.c">

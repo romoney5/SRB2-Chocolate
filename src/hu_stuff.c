@@ -1851,7 +1851,7 @@ static void HU_DrawChat_Old(void)
 	size_t i = 0;
 	const char *ntalk = "Say: ", *ttalk = "Say-Team: ";
 	const char *talk = ntalk;
-	INT32 charwidth = 8 * con_scalefactor, charheight = 8 * con_scalefactor;
+	INT32 charwidth = 8, charheight = 8;
 	INT32 cursorx, cursory;
 	UINT16 cursorblink = hu_tick;
 	if (teamtalk)
@@ -1859,8 +1859,10 @@ static void HU_DrawChat_Old(void)
 
 	for (i = 0; talk[i]; i++)
 	{
+		// romoney5: using console text size doesn't really matter
+		// since old chat is almost exclusively seen in small resolutions anyway
 		if (talk[i] >= FONTSTART)
-			V_DrawCharacter(HU_INPUTX + c, y, talk[i] | cv_constextsize.value | V_NOSCALESTART, true);
+			V_DrawCharacter(HU_INPUTX + c, y, talk[i], true);
 		c += charwidth;
 	}
 
@@ -1902,7 +1904,7 @@ static void HU_DrawChat_Old(void)
 
 	// and draw the cursor
 	if (cursorblink < 8)
-		V_DrawCharacter(cursorx, cursory+2*con_scalefactor, cv_chatcursor.string[0]|cv_constextsize.value|V_NOSCALESTART|t, true);
+		V_DrawCharacter(cursorx, cursory+2* cv_constextsize.value, cv_chatcursor.string[0]|cv_constextsize.value|V_NOSCALESTART|t, true);
 
 	// console chat users are FINALLY being fed!
 	if (cv_chat_showlimit.value)

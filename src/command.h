@@ -55,11 +55,11 @@ const char *COM_CompleteCommand(const char *partial, INT32 skips);
 const char *COM_CompleteAlias(const char *partial, INT32 skips);
 
 // insert at queu (at end of other command)
-#define COM_BufAddText(s) COM_BufAddTextEx(s, 0)
+#define COM_BufAddText(s) COM_BufAddTextEx(s, (com_flags_t)0)
 void COM_BufAddTextEx(const char *btext, com_flags_t flags);
 
 // insert in head (before other command)
-#define COM_BufInsertText(s) COM_BufInsertTextEx(s, 0)
+#define COM_BufInsertText(s) COM_BufInsertTextEx(s, (com_flags_t)0)
 void COM_BufInsertTextEx(const char *btext, com_flags_t flags);
 
 // don't bother inserting, just do immediately
@@ -207,7 +207,7 @@ consvar_t *CV_FindVar(const char *name);
 void CV_ClearChangedFlags(void);
 
 // returns the name of the nearest console variable name found
-const char *CV_CompleteVar(char *partial, INT32 skips);
+const char *CV_CompleteVar(const char *partial, INT32 skips);
 
 // equivalent to "<varname> <value>" typed at the console
 void CV_Set(consvar_t *var, const char *value);

@@ -18,7 +18,7 @@ add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
 	g_input.c
 	am_map.c
 	command.c
-	console.c
+	console.cpp
 	hu_stuff.c
 	i_time.c
 	y_inter.c
@@ -360,6 +360,8 @@ target_compile_options(SRB2SDL2 PRIVATE
 		/wd4267
 		/wd4146
 		/wd4996
+		/MD
+		/Zi
 	>
 
 	# C++, GNU, Clang and Apple Clang
@@ -377,6 +379,8 @@ target_compile_options(SRB2SDL2 PRIVATE
 		/wd4267
 		/wd4146
 		/wd4996
+		/MD
+		/Zi
 	>
 )
 if(SRB2_CONFIG_ERRORMODE)
