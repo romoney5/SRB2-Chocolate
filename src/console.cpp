@@ -620,7 +620,7 @@ boolean CON_Responder(event_t *ev)
 			CONS_Printf("%s%s\n", CON_PROMPTCHAR, console_input.c_str());
 
 			// push the command
-			COM_BufInsertText(console_input.c_str());
+			COM_BufAddText((console_input + '\n').c_str());
 
 			// add to history
 			console_input_history.emplace(console_input_history.begin(), console_input.c_str());
