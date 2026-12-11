@@ -26,5 +26,14 @@ target_compile_definitions(libwebm_mkvmuxer PRIVATE
 	-D__STDC_LIMIT_MACROS
 
 )
+
+# romoney5: enable multithreaded dll runtime library for srb2
+target_compile_options(libwebm_mkvmuxer PRIVATE
+	# MSVC
+	$<$<C_COMPILER_ID:MSVC>:
+		/MD
+	>
+)
+
 set_target_properties(libwebm_mkvmuxer PROPERTIES CXX_STANDARD 11)
 add_library(webm::libwebm_mkvmuxer ALIAS libwebm_mkvmuxer)
