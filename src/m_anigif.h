@@ -29,6 +29,5 @@ size_t GIF_GetSize(void);
 #endif
 
 extern consvar_t cv_gif_optimize, cv_gif_downscale, cv_gif_dynamicdelay, cv_gif_localcolortable, cv_gif_maxsize, cv_gif_rolling;
-extern CV_PossibleValue_t gif_maxsize_cons_t[];
 
 #endif
