@@ -1200,6 +1200,16 @@ void R_SetupFrame(player_t *player)
 	{
 		fixed_t ir = quake.intensity>>1;
 
+		tic_t anim_duration = 3;
+		tic_t time = leveltime % anim_duration;
+
+		angle_t angle;
+
+		if (P_MobjWasRemoved(r_viewmobj))
+			angle = thiscam->angle;
+		else
+			angle = r_viewmobj->angle;
+
 		if (quake.epicenter) {
 			// Calculate 3D distance from epicenter, using the camera.
 			fixed_t xydist, dist;
@@ -1218,9 +1228,17 @@ void R_SetupFrame(player_t *player)
 				ir = FixedMul(ir, FRACUNIT - FixedDiv(dist, quake.radius));
 		}
 
-		quake.x = M_RandomRange(-ir,ir);
-		quake.y = M_RandomRange(-ir,ir);
-		quake.z = M_RandomRange(-ir,ir);
+		angle_t shake_angle = FixedAngle(FRACUNIT * time / anim_duration * 360);
+		fixed_t sine = FINESINE(shake_angle >> ANGLETOFINESHIFT);
+		fixed_t cosine = FINECOSINE(shake_angle >> ANGLETOFINESHIFT);
+
+		fixed_t z = sine;
+		fixed_t x = P_ReturnThrustX(NULL, angle + ANGLE_90, cosine);
+		fixed_t y = P_ReturnThrustY(NULL, angle + ANGLE_90, cosine);
+
+		quake.x = FixedMul(x, ir);
+		quake.y = FixedMul(y, ir);
+		quake.z = FixedMul(z, ir);
 	}
 	else if (!ispaused)
 		quake.x = quake.y = quake.z = 0;
