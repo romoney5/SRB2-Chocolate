@@ -275,6 +275,7 @@ void M_AVRecorder_CopySoftwareScreen(void)
 
 	std::copy(linear.begin(), linear.end(), frame->screen.begin());
 
+	free(linear.data());
 	g_av_recorder->push_staging_video_frame(std::move(frame));
 }
 
