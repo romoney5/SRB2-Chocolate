@@ -98,6 +98,8 @@ public:
 	// romoney5: video duration
 	float duration() const;
 
+	int32_t get_downscale() const;
+
 	// True if this instance has terminated. Continuing to use
 	// this interface is useless and the object should be
 	// destructed immediately.

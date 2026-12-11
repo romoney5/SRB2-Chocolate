@@ -22,6 +22,7 @@ extern "C" {
 
 #include "../i_time.h"
 #include "../m_fixed.h"
+#include "../screen.h"
 
 }
 
@@ -182,6 +183,11 @@ float AVRecorder::size() const
 float AVRecorder::duration() const
 {
 	return impl_->container_->duration().count();
+}
+
+int32_t AVRecorder::get_downscale() const
+{
+	return vid.height / impl_->video_encoder_->height();
 }
 
 AVRecorder::AVRecorder(const Config config) : impl_(std::make_unique<Impl>(config))

@@ -237,7 +237,11 @@ void M_AVRecorder_CopySoftwareScreen(void)
 {
 	SRB2_ASSERT(g_av_recorder != nullptr);
 
-	auto frame = g_av_recorder->new_staging_video_frame(vid.width, vid.height);
+	// downscale it here so that the avrecorder doesn't struggle doing it
+	INT32 downscale = g_av_recorder->get_downscale();
+	INT32 width = vid.width / downscale, height = vid.height / downscale;
+
+	auto frame = g_av_recorder->new_staging_video_frame(width, height);
 
 	if (!frame)
 	{
@@ -246,15 +250,17 @@ void M_AVRecorder_CopySoftwareScreen(void)
 
 	std::span<RGBA_t> pal(&pLocalPalette[std::max(st_palette, 0) * 256], 256);
 	UINT8 *screen = screens[0];
-	std::span<uint8_t> linear((UINT8 *)malloc(3 * vid.width * vid.height), 3 * vid.width * vid.height);
+	std::span<uint8_t> linear((UINT8 *)malloc(3 * width * height), 3 * width * height);
 
 	// convert palette indexes to rgb8
-	for (int y = 0; y < vid.height; ++y)
+	for (int y = 0; y < height; ++y)
 	{
-		for (int x = 0; x < vid.width; ++x)
+		for (int x = 0; x < width; ++x)
 		{
-			int index = y * vid.width + x;
-			const RGBA_t &c = pal[screen[index]];
+			int index = y * width + x;
+			int screen_index = (y * downscale) * vid.width + (x * downscale);
+
+			const RGBA_t &c = pal[screen[screen_index]];
 
 			linear[index * 3] = c.s.red;
 			linear[index * 3 + 1] = c.s.green;
@@ -272,15 +278,17 @@ void M_AVRecorder_CopyOpenGLScreen(void)
 {
 	SRB2_ASSERT(g_av_recorder != nullptr);
 
-	auto frame = g_av_recorder->new_staging_video_frame(vid.width, vid.height);
+	INT32 downscale = g_av_recorder->get_downscale();
+	INT32 width = vid.width / downscale, height = vid.height / downscale;
+
+	auto frame = g_av_recorder->new_staging_video_frame(width, height);
 
 	if (!frame)
 	{
 		return;
 	}
-
-	UINT8 *linear = HWR_GetScreenshot(1);
-	std::span data = std::as_bytes(std::span(linear, 3 * vid.width * vid.height));
+	UINT8 *linear = HWR_GetScreenshot(downscale);
+	std::span data = std::as_bytes(std::span(linear, 3 * width * height));
 
 	auto data_begin = reinterpret_cast<const uint8_t *>(data.data());
 	auto data_end = reinterpret_cast<const uint8_t *>(data.data() + data.size_bytes());
