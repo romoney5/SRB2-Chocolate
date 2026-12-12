@@ -664,7 +664,7 @@ void S_StartSoundAtVolume(void *origin_p, sfxenum_t sfx_id, INT32 volume, soundo
 
 	sfx = &S_sfx[sfx_id];
 
-	if (sfx->skinsound != -1 && origin && origin->skin)
+	if (sfx->skinsound != -1 && origin && soundorigin == SOUNDORIGIN_MOBJ && origin->skin)
 	{
 		// redirect player sound to the sound in the skin table
 		sfx_id = ((skin_t *)origin->skin)->soundsid[sfx->skinsound];
@@ -1533,6 +1533,17 @@ ReadMusicDefFields (UINT16 wadnum, int line, boolean fields, char *stoken,
 				if (strcasecmp(value, "2.2.0"))
 					(*versionp) = MUSICDEF_221;
 			}
+		}
+	}
+	else if (!stricmp(stoken, "clear"))
+	{
+		musicdef_t **next = &musicdefstart->next;
+		def = *next;
+
+		for (def = *next; def; def = *next)
+		{
+			*next = def->next;
+			Z_Free(def);
 		}
 	}
 	else
