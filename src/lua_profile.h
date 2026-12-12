@@ -12,12 +12,12 @@
 
 #include "blua/lua.h"
 #include "doomtype.h"
-#include "typedef.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+typedef struct lua_timer_t lua_timer_t;
 struct lua_timer_t;
 
 void LUA_ResetTicTimers(void);

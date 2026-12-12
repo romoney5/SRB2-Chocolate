@@ -99,6 +99,8 @@
 #include "lua_script.h"
 #include "lua_httplib.h"
 
+#include "lua_profile.h"
+
 // Version numbers for netplay :upside_down_face:
 int    VERSION;
 int SUBVERSION;
@@ -686,6 +688,11 @@ static void D_Display(void)
 		if (cv_perfstats.value)
 		{
 			M_DrawPerfStats();
+		}
+
+		if (cv_lua_profile.value > 0)
+		{
+			LUA_RenderTimers();
 		}
 
 		PS_START_TIMING(ps_swaptime);

@@ -112,6 +112,7 @@ extern consvar_t cv_skipmapcheck;
 
 extern consvar_t cv_sleep;
 
+extern consvar_t cv_lua_profile;
 extern consvar_t cv_perfstats;
 extern consvar_t cv_ps_samplesize;
 extern consvar_t cv_ps_descriptor;
@@ -216,6 +217,8 @@ void RemoveAdminPlayer(INT32 playernum);
 void ItemFinder_OnChange(void);
 void D_SetPassword(const char *pw);
 void D_ClearPassword(void);
+
+extern void lua_profile_OnChange(void);
 
 // used for the player setup menu
 UINT8 CanChangeSkin(INT32 playernum);

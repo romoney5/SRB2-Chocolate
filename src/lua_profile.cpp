@@ -14,19 +14,20 @@
 #include <string_view>
 #include <vector>
 
-#include <fmt/format.h>
+#include <format>
 
 extern "C" {
 #include "blua/lua.h"
-};
 
-#include "v_draw.hpp"
+#include "v_video.h"
+#include "netcode/d_netcmd.h"
 
 #include "command.h"
 #include "doomtype.h"
 #include "i_system.h"
-#include "lua_profile.h"
 #include "m_perfstats.h"
+};
+#include "lua_profile.h"
 
 extern "C" consvar_t cv_lua_profile;
 
@@ -90,7 +91,7 @@ lua_timer_t* LUA_BeginFunctionTimer(lua_State* L, int fn_idx, const char* name)
 		return view;
 	};
 
-	auto [it, ins] = g_tic_timers.try_emplace(fmt::format("{}:{} ({})", label(), ar.linedefined, name));
+	auto [it, ins] = g_tic_timers.try_emplace(std::format("{}:{} ({})", label(), ar.linedefined, name));
 	auto& [key, timer] = *it;
 
 	g_time_reference = I_GetPreciseTime();
@@ -142,16 +143,19 @@ void LUA_ResetTicTimers(void)
 
 void LUA_RenderTimers(void)
 {
-	using srb2::Draw;
+	//using srb2::Draw;
 
-	constexpr int kRowHeight = 4;
+	// romoney5: not a constant anymore but i can't be bothered to change the name
+	int kRowHeight = 4;
 
-	Draw row = Draw(0, kRowHeight).font(Draw::Font::kConsole).align(Draw::Align::kLeft).scale(0.5).flags(V_MONOSPACE);
-	row.y(-kRowHeight).text("-- AVERAGES PER TIC (over {} tics) --", cv_lua_profile.value);
+	//Draw row = Draw(0, kRowHeight).font(Draw::Font::kConsole).align(Draw::Align::kLeft).scale(0.5).flags(V_MONOSPACE);
+	//row.y(-kRowHeight).text("-- AVERAGES PER TIC (over {} tics) --", cv_lua_profile.value);
+	V_DrawSmallString(0, -kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE, std::format("-- AVERAGES PER TIC (over {} tics) --", cv_lua_profile.value).c_str());
 
 	if (g_invalid)
 	{
-		row.flags(V_GRAYMAP).text("  <Data pending>");
+		//row.flags(V_GRAYMAP).text("  <Data pending>");
+		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | V_GRAYMAP, "  <Data pending>");
 		return;
 	}
 
@@ -189,9 +193,11 @@ void LUA_RenderTimers(void)
 			}
 		}
 
-		Draw tally = row.flags(color_flag(cum * 1'000'000.0));
+		//Draw tally = row.flags(color_flag(cum * 1'000'000.0));
+		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(cum * 1'000'000.0),
+			std::format("{:8.2f} us - TOTAL", cum * 1'000'000.0).c_str());
 
-		tally.text("{:8.2f} us - TOTAL", cum * 1'000'000.0);
+		/*tally.text("{:8.2f} us - TOTAL", cum * 1'000'000.0);
 		tally.y(kRowHeight).text("{:8.2f} ms", cum * 1000.0);
 		tally.y(kRowHeight * 2).text(
 			"{:8.2f}% overhead ({:.2f} / {:.2f}) <-- not counting rendering time",
@@ -200,7 +206,24 @@ void LUA_RenderTimers(void)
 			g_avg_tic_time * TICRATE
 		);
 
-		row = row.y(kRowHeight * 4);
+		row = row.y(kRowHeight * 4);*/
+
+		kRowHeight += 4;
+
+		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(cum * 1'000'000.0),
+			std::format("{:8.2f} ms", cum * 1000.0).c_str());
+
+		kRowHeight += 4;
+
+		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(cum * 1'000'000.0),
+			std::format(
+				"{:8.2f}% overhead ({:.2f} / {:.2f}) <-- not counting rendering time",
+				(cum / g_avg_tic_time) * 100.0,
+				cum * TICRATE,
+				g_avg_tic_time * TICRATE
+			).c_str());
+
+		kRowHeight += 4;
 	}
 
 	std::sort(
@@ -220,18 +243,28 @@ void LUA_RenderTimers(void)
 
 		double t = timer.avg.time * 1'000'000.0;
 
-		row.flags(color_flag(t)).text(
+		/*row.flags(color_flag(t)).text(
 			"{:>8.2f} us {:>8.2f} calls - {}",
 			t,
 			timer.avg.calls,
 			key
 		);
 
-		row = row.y(kRowHeight);
+		row = row.y(kRowHeight);*/
+
+		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(t),
+			std::format(
+				"{:>8.2f} us {:>8.2f} calls - {}",
+				t,
+				timer.avg.calls,
+				key
+			).c_str());
+
+		kRowHeight += 4;
 	}
 }
 
-extern "C" void lua_profile_OnChange(void)
+void lua_profile_OnChange(void)
 {
 	g_invalid = true;
 
