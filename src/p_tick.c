@@ -32,6 +32,8 @@
 // Object place
 #include "m_cheat.h"
 
+#include "lua_profile.h"
+
 #include "deh_tables.h" // MOBJTYPE_LIST
 
 tic_t leveltime;
@@ -772,6 +774,8 @@ void P_Ticker(boolean run)
 				localaiming = p->aiming;
 			}
 		}
+
+		LUA_ResetTicTimers();
 
 		ps_lua_mobjhooks.value.i = 0;
 		ps_checkposition_calls.value.i = 0;

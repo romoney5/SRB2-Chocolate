@@ -5118,6 +5118,16 @@ static void HWR_SkyDomeVertex(gl_sky_t *sky, gl_skyvertex_t *vbo, int r, int c, 
 			vbo->v = (r / (float)sky->rows) + 0.5f;
 		else
 			vbo->v = 1.0f + ((sky->rows - r) / (float)sky->rows) + 0.5f;
+		
+		if (!yflip)
+			vbo->v = max(vbo->v, 1.f);
+		else
+			vbo->v = min(vbo->v, 1.9f);
+	}
+	else
+	{
+		vbo->u = 0.5f / sky->width;
+		vbo->v = 0.5f / sky->height;
 	}
 
 	if (r != 4)

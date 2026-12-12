@@ -12,7 +12,7 @@ g_game.c
 g_input.c
 am_map.c
 command.c
-console.c
+console.cpp
 hu_stuff.c
 i_time.c
 y_inter.c

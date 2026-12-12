@@ -55,6 +55,10 @@
 #include "../m_perfstats.h"
 #include "../u_list.h"
 
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
+#include "../m_avrecorder.h"
+#endif
+
 #include <time.h>
 
 #ifdef NETGAME_DEVMODE
@@ -395,6 +399,8 @@ consvar_t cv_pause = CVAR_INIT ("pausepermission", "Server", CV_SAVE|CV_NETVAR|C
 consvar_t cv_mute = CVAR_INIT ("mute", "Off", CV_NETVAR|CV_CALL|CV_ALLOWLUA, CV_OnOff, Mute_OnChange);
 
 consvar_t cv_sleep = CVAR_INIT ("cpusleep", "1", CV_SAVE, sleeping_cons_t, NULL);
+
+consvar_t cv_lua_profile = CVAR_INIT("lua_profile", "0", CV_CALL | CV_CLIENT, CV_Unsigned, lua_profile_OnChange);
 
 static CV_PossibleValue_t perfstats_cons_t[] = {
 	{0, "Off"}, {1, "Rendering"}, {2, "Logic"}, {3, "ThinkFrame"}, {4, "PreThinkFrame"}, {5, "PostThinkFrame"}, {0, NULL}};
@@ -745,6 +751,14 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_moviemode);
 	CV_RegisterVar(&cv_movie_option);
 	CV_RegisterVar(&cv_movie_folder);
+	CV_RegisterVar(&cv_movie_size);
+	CV_RegisterVar(&cv_movie_duration);
+	CV_RegisterVar(&cv_movie_rolling);
+
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
+	M_AVRecorder_AddCommands();
+#endif
+
 	// PNG variables
 	CV_RegisterVar(&cv_zlib_level);
 	CV_RegisterVar(&cv_zlib_memory);
@@ -969,6 +983,7 @@ void D_RegisterClientCommands(void)
 
 	CV_RegisterVar(&cv_soundtest);
 
+	CV_RegisterVar(&cv_lua_profile);
 	CV_RegisterVar(&cv_perfstats);
 	CV_RegisterVar(&cv_ps_samplesize);
 	CV_RegisterVar(&cv_ps_descriptor);
@@ -4127,7 +4142,11 @@ static void Command_Version_f(void)
 	if (sizeof(void*) == 4)
 		CONS_Printf("32-bit ");
 	else if (sizeof(void*) == 8)
+#ifndef _M_ARM64
 		CONS_Printf("64-bit ");
+#else
+		CONS_Printf("ARM64 ");
+#endif
 	else // 16-bit? 128-bit?
 		CONS_Printf("Bits Unknown ");
 

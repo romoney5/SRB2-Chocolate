@@ -19,7 +19,7 @@ add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
 	g_input.c
 	am_map.c
 	command.c
-	console.c
+	console.cpp
 	hu_stuff.c
 	i_time.c
 	y_inter.c
@@ -107,6 +107,7 @@ add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
 	lua_blockmaplib.c
 	lua_hudlib.c
 	lua_hudlib_drawlist.c
+	lua_profile.cpp
 	lua_colorlib.c
 	lua_inputlib.c
 	lua_interceptlib.c
@@ -117,6 +118,10 @@ add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
 	lua_banpyura.c
 	lua_httplib.c
 )
+
+if(SRB2_CONFIG_ENABLE_WEBM_MOVIES)
+	target_sources(SRB2SDL2 PRIVATE m_avrecorder.cpp)
+endif()
 
 # This updates the modification time for comptime.c at the
 # end of building so when the build system is ran next time,
@@ -155,7 +160,7 @@ if("${CMAKE_COMPILER_IS_GNUCC}" AND "${CMAKE_SYSTEM_NAME}" MATCHES "Windows")
 	endif()
 endif()
 
-target_compile_features(SRB2SDL2 PRIVATE c_std_23 cxx_std_17)
+target_compile_features(SRB2SDL2 PRIVATE c_std_23 cxx_std_20)
 
 ### Configuration
 set(SRB2_CONFIG_DEV_BUILD OFF CACHE BOOL
@@ -163,6 +168,9 @@ set(SRB2_CONFIG_DEV_BUILD OFF CACHE BOOL
 
 add_subdirectory(blua)
 add_subdirectory(netcode)
+if(SRB2_CONFIG_ENABLE_WEBM_MOVIES)
+	add_subdirectory(media)
+endif()
 
 # OS macros
 if (UNIX)
@@ -271,7 +279,6 @@ target_compile_options(SRB2SDL2 PRIVATE
 		-Wcast-align # Was controlled by NOCASTALIGNWARN
 		-Wwrite-strings
 		-Wsign-compare
-		-Waggregate-return
 		-Wmissing-prototypes
 		-Wmissing-declarations
 		-Wmissing-noreturn
@@ -355,6 +362,13 @@ target_compile_options(SRB2SDL2 PRIVATE
 		# All warnings at and before Visual Studio 2019 RTM
 		# https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warnings-by-compiler-version?view=msvc-170
 		/Wv:19.20.27004.0
+		# romoney5: disable warnings found in the original msvc project
+		/wd4244
+		/wd4267
+		/wd4146
+		/wd4996
+		/MD
+		/Zi
 	>
 
 	# C++, GNU, Clang and Apple Clang
@@ -362,12 +376,18 @@ target_compile_options(SRB2SDL2 PRIVATE
 		-Wall
 		-Wextra
 		-Wno-trigraphs
-		-Wconditional-uninitialized
+		# -Wconditional-uninitialized
 	>
 
 	# C++, MSVC
-	$<$<AND:$<COMPILE_LANGUAGE:C>,$<C_COMPILER_ID:MSVC>>:
+	$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<C_COMPILER_ID:MSVC>>:
 		/Wv:19.20.27004.0
+		/wd4244
+		/wd4267
+		/wd4146
+		/wd4996
+		/MD
+		/Zi
 	>
 )
 if(SRB2_CONFIG_ERRORMODE)
@@ -470,6 +490,20 @@ if(TARGET CURL::libcurl)
 	message(STATUS "libcurl Found")
 else()
 	message(STATUS "No libcurl Found")
+endif()
+
+if(SRB2_CONFIG_ENABLE_WEBM_MOVIES)
+	target_link_libraries(SRB2SDL2 PRIVATE webm::libwebm_mkvmuxer)
+	target_link_libraries(SRB2SDL2 PRIVATE libyuv::libyuv)
+	target_link_libraries(SRB2SDL2 PRIVATE Vorbis::vorbis Vorbis::vorbisenc)
+	#target_link_libraries(SRB2SDL2 PRIVATE Ogg::ogg)
+	if(unofficial-libvpx_FOUND)
+		target_link_libraries(SRB2SDL2 PRIVATE unofficial::libvpx::libvpx)
+	else()
+		target_link_libraries(SRB2SDL2 PRIVATE libvpx::libvpx)
+	endif()
+
+	target_compile_definitions(SRB2SDL2 PRIVATE -DSRB2_CONFIG_ENABLE_WEBM_MOVIES)
 endif()
 
 if(TARGET miniupnpc::miniupnpc)

@@ -588,7 +588,7 @@ static boolean COM_Exists(const char *com_name)
   * \param partial The partial name of the command (potentially).
   * \param skips   Number of commands to skip.
   * \return The complete command name, or NULL.
-  * \sa CV_CompleteAlias, CV_CompleteVar
+  * \sa COM_CompleteAlias, CV_CompleteVar
   */
 const char *COM_CompleteCommand(const char *partial, INT32 skips)
 {
@@ -687,8 +687,7 @@ static void COM_ExecuteString(char *ptext)
 
 	// check cvars
 	// Hurdler: added at Ebola's request ;)
-	// (don't flood the console in software mode with bad gl_xxx command)
-	if (!CV_Command() && (con_destlines || dedicated))
+	if (!CV_Command())
 		CONS_Printf(M_GetText("Unknown command '%s'\n"), COM_Argv(0));
 }
 
@@ -1548,9 +1547,9 @@ static const char *CV_StringValue(const char *var_name)
   * \param partial The partial name of the variable (potentially).
   * \param skips   Number of variables to skip.
   * \return The complete variable name, or NULL.
-  * \sa COM_CompleteCommand, CV_CompleteAlias
+  * \sa COM_CompleteCommand, COM_CompleteAlias
   */
-const char *CV_CompleteVar(char *partial, INT32 skips)
+const char *CV_CompleteVar(const char *partial, INT32 skips)
 {
 	consvar_t *cvar;
 	size_t len;

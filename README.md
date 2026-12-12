@@ -1,5 +1,5 @@
 <p align = "center">
-<img width="132" height="132" alt="srb2chocolate" src="https://github.com/user-attachments/assets/94fc79e3-f048-4238-acee-37b427dc3f90" />
+<img width="128" height="130" alt="chocolate11big" src="https://github.com/user-attachments/assets/926d8260-376f-4c56-aeda-67c227bfd00a" />
 </p>
 <h1 align = "center">Sonic Robo Blast 2 Chocolate</h1>
 
@@ -9,30 +9,35 @@ Icon made by romoney5.
 
 ## Chocolate Features
 
+- Completely **redesigned console**!
+  - Rewritten in C++, it sports new layouts, animations, and options. Try it out! Keep in mind that this feature is WIP, so expect inconsistencies.
+- [CMake ONLY FOR NOW] **WebM video recording** ported from Ring Racers!
+  - Record full videos with higher framerate, resolution, and sound compared to GIFs. Use `moviemode_mode` cvar or the setting in Data Options to switch to WebM. At this time, video recording is not supported in Makefile (as well as the Actions builds).
+- Resize the window to **any resolution** you like (up to 8192x8192)!
+  - Ported the `any-resolution` branch with various fixes.
 - Use the `runlua` command to run any line of Lua code locally! Great for debugging.
   - As runlua scripts are treated as loading Lua scripts, hooks and freeslots can also be created.
-- Resize the window to any resolution you like (up to 8192x8192)!
-  - Ported the `any-resolution` branch with various fixes.
 
+- Improved OpenGL skyboxes (top/bottom).
+- Modified screenshake animation.
 - Snappier level loading, with `wipes` both on and off.
 - More immediate startup.
 - Losing focus from the game window now fully pauses the game.
 
 ## Chocolate Branches
 
-Since I've used this repository as a testing workbench in the past (and the present), there are numerous feature branches with experimental features; some are intended to be merged into the main branch. Also note that most branches that relate to compilation won't work outside of MSVC (or even at all!) out of the box, as that is the main compiler I use.
+Since I've used this repository as a testing workbench in the past (and the present), there are numerous feature branches with experimental features; some are intended to be merged into the main branch. Also note that most branches that relate to compilation won't work outside of MSVC (or even at all!) out of the box, as that was the compiler I used for the majority of the older branches.
 
-- chocolate-main: Main branch, most other branches are built on top of this (or Banpyura vanilla-master).
+- chocolate-main: Main branch with all features listed above, most other branches are built on top of this (or Banpyura vanilla-master).
 - chocolate-next: Next branch; same as chocolate-main but synced with SRB2's v2.2.16 next branch.
-- chocolate-luajit: WIP port of LuaJIT to SRB2. You need the includes and a DLL of LuaJIT's source code in order to run this.
+- chocolate-luajit: WIP port of LuaJIT to SRB2. You need the includes and a DLL of LuaJIT's source code (see https://www.github.com/romoney5/BLuaJIT-SRB2Chocolate) in order to run this.
+- kart-discord-rpc: Experimental port of SRB2Kart's Discord Rich Presence features to Chocolate (plus source code included within the game; only MSVC is supported for now). Also features a custom SRB2 Chocolate Discord app. For a complete implementation of this with fixed invites, see SRB2-edit.
 - vm-luamenu: Source code for "Luamenu," WIP recreation of SRB2's menus in Lua. See romoney5/luamenu.
 - lo: Heavy WIP infrastructure for a port of SRB2 to the LOVE game framework.
 - openlump: io.readlump Lua function, returns the content of a lump as a string.
 - twopointthree: Port of numerous SRB2 2.3 (dev-master branch) C++ features, including the RHI and new audio subsystem. Also includes a full port of Ring Racers' WebM video recorder. Only compilable using CMake.
 - twopointsevenpluswalllighting: twopointthree branch, including visual features like wall lighting, lighter drop shadows, and more accurate underwater rippling.
-- vm-avrecorder: Experimental port of Ring Racers' WebM video recorder to base vanilla-master (less C++slop features). Does not have audio and video is reported to be buggier, so be mindful of that when porting this branch.
-- (lib)avrecorder: Port of xdf (aka Alice)'s port of Lactozilla's old video encoder powered by libav. This is more heavyweight in libraries, though, and recording performance is poorer compared to avrecorder (this is not multithreaded). On the plus side, though, it supports more video formats.
-- kart-discord-rpc: Experimental port of SRB2Kart's Discord Rich Presence features to vanilla-master (plus source code included within the game). For a complete implementation of this, see luigi-budd/SRB2-edit.
+- (lib)avrecorder: Port of xdf (aka Alice)'s port of Lactozilla's old video encoder powered by libav. This is more heavyweight in libraries compared to avrecorder, though, and recording performance is poorer (this is not multithreaded). On the plus side, though, it supports more video formats.
 - stuff: Has various features mixed-in: a fixed-up delfile, any-resolution with fractional scaling, and a "Network Options" menu.
 - only-coraonas: WIP port of Final Demo's Corona functionality to vanilla-master. Assisted by Eden's abandoned merge request and existing leftover functionality in 2.2. Note that gr_batching must be disabled.
 - woofmidi: Port of MIDIMan's port of Woof (Doom source port)'s Native MIDI player. Crashes often.

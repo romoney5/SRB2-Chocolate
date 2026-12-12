@@ -45,6 +45,9 @@
 #include "command.h" // cv_execversion
 
 #include "m_anigif.h"
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
+#include "m_avrecorder.h"
+#endif
 
 // So that the screenshot menu auto-updates...
 #include "m_menu.h"
@@ -107,11 +110,19 @@ consvar_t cv_screenshot_folder = CVAR_INIT ("screenshot_folder", "", CV_SAVE, NU
 
 consvar_t cv_screenshot_colorprofile = CVAR_INIT ("screenshot_colorprofile", "Yes", CV_SAVE, CV_YesNo, NULL);
 
-static CV_PossibleValue_t moviemode_cons_t[] = {{MM_GIF, "GIF"}, {MM_APNG, "aPNG"}, {MM_SCREENSHOT, "Screenshots"}, {0, NULL}};
-consvar_t cv_moviemode = CVAR_INIT ("moviemode_mode", "GIF", CV_SAVE|CV_CALL, moviemode_cons_t, Moviemode_mode_Onchange);
+static CV_PossibleValue_t moviemode_cons_t[] = {{MM_GIF, "GIF"}, {MM_APNG, "aPNG"}, {MM_SCREENSHOT, "Screenshots"}, {MM_AVRECORDER, "WebM"}, {0, NULL}};
+consvar_t cv_moviemode = CVAR_INIT ("moviemode_mode", "WebM", CV_SAVE|CV_CALL, moviemode_cons_t, Moviemode_mode_Onchange);
 
 consvar_t cv_movie_option = CVAR_INIT ("movie_option", "Default", CV_SAVE|CV_CALL, screenshot_cons_t, Moviemode_option_Onchange);
 consvar_t cv_movie_folder = CVAR_INIT ("movie_folder", "", CV_SAVE, NULL, NULL);
+
+static CV_PossibleValue_t movie_limit_cons_t[] = { {1, "MIN"}, {INT32_MAX, "MAX"}, {0, "Unlimited"}, {0, NULL} };
+
+// reflects discord's size limit
+consvar_t cv_movie_size = CVAR_INIT("movie_size", "20", CV_SAVE | CV_CLIENT | CV_FLOAT, movie_limit_cons_t, NULL);
+consvar_t cv_movie_rolling = CVAR_INIT("movie_rolling", "Off", CV_SAVE | CV_CLIENT, CV_OnOff, NULL);
+
+consvar_t cv_movie_duration = CVAR_INIT("movie_duration", "Unlimited", CV_SAVE | CV_FLOAT, movie_limit_cons_t, NULL);
 
 static CV_PossibleValue_t zlib_mem_level_t[] = {
 	{1, "(Min Memory) 1"},
@@ -1358,6 +1369,29 @@ static inline moviemode_t M_StartMovieGIF(const char *pathname)
 }
 #endif
 
+static inline moviemode_t M_StartMovieAVRecorder(const char *pathname)
+{
+#ifndef SRB2_CONFIG_ENABLE_WEBM_MOVIES
+	return MM_OFF;
+#else
+	const char *ext = M_AVRecorder_GetFileExtension();
+	const char *freename;
+
+	if (!(freename = Newsnapshotfile(pathname, ext)))
+	{
+		CONS_Alert(CONS_ERROR, "Couldn't create %s file: no slots open in %s\n", ext, pathname);
+		return MM_OFF;
+	}
+
+	if (!M_AVRecorder_Open(va(pandf,pathname,freename)))
+	{
+		return MM_OFF;
+	}
+
+	return MM_AVRECORDER;
+#endif
+}
+
 void M_StartMovie(void)
 {
 #if NUMSCREENS > 2
@@ -1395,6 +1429,9 @@ void M_StartMovie(void)
 		case MM_SCREENSHOT:
 			moviemode = MM_SCREENSHOT;
 			break;
+		case MM_AVRECORDER:
+			moviemode = M_StartMovieAVRecorder(pathname);
+			break;
 		default: //???
 			return;
 	}
@@ -1405,6 +1442,13 @@ void M_StartMovie(void)
 		CONS_Printf(M_GetText("Movie mode enabled (%s).\n"), "GIF");
 	else if (moviemode == MM_SCREENSHOT)
 		CONS_Printf(M_GetText("Movie mode enabled (%s).\n"), "screenshots");
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
+	else if (moviemode == MM_AVRECORDER)
+	{
+		CONS_Printf(M_GetText("Movie mode enabled (%s).\n"), M_AVRecorder_GetCurrentFormat());
+		M_AVRecorder_PrintCurrentConfiguration();
+	}
+#endif
 
     movieframesrecorded = 0;
 	//singletics = (moviemode != MM_OFF);
@@ -1418,6 +1462,29 @@ void M_SaveFrame(void)
 	static tic_t oldtic = 0;
 	float old_size;
 
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
+	// romoney5: added from avrecorder
+	if (moviemode == MM_AVRECORDER)
+	{
+		if (rendermode == render_soft)
+		{
+			M_AVRecorder_CopySoftwareScreen();
+		}
+		else if (rendermode == render_opengl)
+		{
+			M_AVRecorder_CopyOpenGLScreen();
+		}
+
+		if (M_AVRecorder_IsExpired())
+		{
+			M_StopMovie();
+		}
+
+		return;
+	}
+#endif
+
+	// skip interpolated frames for other modes
 	if (oldtic == I_GetTime() && !singletics)
 		return;
 	else
@@ -1475,18 +1542,19 @@ void M_SaveFrame(void)
 
 	movieframesrecorded++;
 
-	// size cap
-	if (cv_gif_maxsize.value)
+	// size and duration cap
+	if (moviemode != MM_AVRECORDER)
 	{
 		float cur_size = M_GetMovieSize();
 		float diff = (cur_size - old_size) * 8;
 
-		if (cur_size >= cv_gif_maxsize.value - diff)
+		if ((cv_movie_size.value && cur_size >= FixedToFloat(cv_movie_size.value) - diff)
+			|| (cv_movie_duration.value && M_GetMovieFrames() >= (cv_movie_duration.value * TICRATE / FRACUNIT)))
 		{
 			M_StopMovie();
 
 			// re-record
-			if (cv_gif_rolling.value)
+			if (cv_movie_rolling.value)
 				M_StartMovie();
 		}
 	}
@@ -1496,6 +1564,8 @@ void M_SaveFrame(void)
 void M_StopMovie(void)
 {
 #if NUMSCREENS > 2
+	if (!moviemode)
+		return;
 
 	// print the message first since we still have access to movie size
 	CONS_Printf(M_GetText("Movie mode disabled; wrote %d frames (%0.2f MB)\n"),
@@ -1525,12 +1595,17 @@ void M_StopMovie(void)
 			apng_frames = 0;
 			break;
 #else
-			return;
+			break;
 #endif
 		case MM_SCREENSHOT:
 			break;
+#ifdef SRB2_CONFIG_ENABLE_WEBM_MOVIES
+		case MM_AVRECORDER:
+			M_AVRecorder_Close();
+			break;
+#endif
 		default:
-			return;
+			break;
 	}
 	moviemode = MM_OFF;
 #endif
@@ -1538,7 +1613,15 @@ void M_StopMovie(void)
 
 INT32 M_GetMovieFrames(void)
 {
-	return movieframesrecorded;
+	switch (moviemode)
+	{
+	case MM_GIF: case MM_APNG:
+		return movieframesrecorded;
+	case MM_AVRECORDER:
+		return M_AVRecorder_GetFrames();
+	default:
+		return 0;
+	}
 }
 
 float M_GetMovieSize(void)
@@ -1555,6 +1638,8 @@ float M_GetMovieSize(void)
 #else
 		return 0;
 #endif
+		case MM_AVRECORDER:
+			return M_AVRecorder_GetSize() / kMb;
 		default:
 			return 0;
 	}

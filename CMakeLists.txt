@@ -64,6 +64,7 @@ option(
 	"Link static version of standard library. All dependencies must also be static"
 	ON
 )
+option(SRB2_CONFIG_ENABLE_WEBM_MOVIES "Enable WebM recording support" ON)
 option(SRB2_CONFIG_HWRENDER "Enable hardware render (OpenGL) support" ON)
 option(SRB2_CONFIG_USE_GME "Enable GME playback support" OFF)
 option(SRB2_CONFIG_STATIC_OPENGL "Enable static linking GL (do not do this)" OFF)
@@ -98,6 +99,11 @@ if("${SRB2_CONFIG_USE_GME}")
 	find_package(libgme QUIET)
 endif()
 find_package(miniupnpc QUIET)
+find_package(YUV REQUIRED)
+find_package(VPX REQUIRED)
+#find_package(Ogg REQUIRED)
+find_package(Vorbis REQUIRED)
+find_package(VorbisEnc REQUIRED)
 
 
 if(${PROJECT_SOURCE_DIR} MATCHES ${PROJECT_BINARY_DIR})
