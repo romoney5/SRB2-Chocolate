@@ -15,6 +15,7 @@ Icon made by romoney5.
   - Record full videos with higher framerate, resolution, and sound compared to GIFs. Use `moviemode_mode` cvar or the setting in Data Options to switch to WebM. At this time, video recording is not supported in Makefile (as well as the Actions builds).
 - Resize the window to **any resolution** you like (up to 8192x8192)!
   - Ported the `any-resolution` branch with various fixes.
+- Use the `lua_profile` cvar, ported from Ring Racers, to debug Lua performance!
 - Use the `runlua` command to run any line of Lua code locally! Great for debugging.
   - As runlua scripts are treated as loading Lua scripts, hooks and freeslots can also be created.
 
