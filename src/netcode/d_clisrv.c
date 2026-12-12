@@ -1326,7 +1326,10 @@ boolean TryRunTics(tic_t realtics)
 				DEBFILE(va("============ Running tic %d (local %d)\n", gametic, localgametic));
 
 				if (update_stats)
+				{
+					ps_prevtictime = ps_tictime.value.p;
 					PS_START_TIMING(ps_tictime);
+				}
 
 				G_Ticker((gametic % NEWTICRATERATIO) == 0);
 				ExtraDataTicker();
