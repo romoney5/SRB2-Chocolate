@@ -25,7 +25,9 @@ jobs:
         run: |
           sudo apt update
           [ "${{ matrix.arch.name }}" = "x86" ] && PKGSUFFIX="i686" || PKGSUFFIX="x86-64"
-          sudo apt install -y g++-mingw-w64-$PKGSUFFIX-posix binutils-mingw-w64-$PKGSUFFIX pkg-config
+          sudo apt-get install -y g++-mingw-w64-$PKGSUFFIX-posix binutils-mingw-w64-$PKGSUFFIX pkg-config
+          # for libvpx
+          sudo apt-get install -y nasm
 
       - name: Configure vcpkg
         uses: lukka/run-vcpkg@v11.6
