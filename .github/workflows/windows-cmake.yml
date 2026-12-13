@@ -53,7 +53,7 @@ jobs:
           export VCPKG_DEFAULT_BINARY_CACHE="${{ github.workspace }}/build/vcpkg-binary-cache"
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
           
-          cmake -B build.cmake -G "MSYS Makefiles" \
+          cmake -B build.cmake \
             -DSRB2_CONFIG_USE_GME=ON \
             -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -static-libstdc++ -static" \
             -DCMAKE_TOOLCHAIN_FILE="${{ github.workspace }}/vcpkg/scripts/buildsystems/vcpkg.cmake" \
