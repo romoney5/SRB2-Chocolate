@@ -26,7 +26,7 @@ jobs:
           sudo apt-get install -y g++-mingw-w64-$PKGSUFFIX-posix binutils-mingw-w64-$PKGSUFFIX pkg-config
           # game packages (found using apt search)
           sudo apt-get install -y libsdl2-dev libsdl2-mixer-dev libupnp-dev libgme-dev libopenmpt-dev
-          sudo apt-get install -y libvpx libyuv
+          sudo apt-get install -y libvpx-dev libyuv-dev
 
       - name: Configure CMake
         run: |
