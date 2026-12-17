@@ -1581,7 +1581,7 @@ static menuitem_t OP_DiscordOptionsMenu[] =
 
 	{IT_STRING | IT_CVAR,		NULL, "Allow Ask To Join",		&cv_discordasks,		 60},
 	{IT_STRING | IT_CVAR,		NULL, "Allow Invites",			&cv_discordinvites,		 70},
-	{ IT_STRING | IT_CVAR,		NULL, "Icon Style",			&cv_discordicon,		 80 },
+	{ IT_STRING | IT_CVAR | IT_CV_STRING,		NULL, "Icon Style",			&cv_discordicon,		 80 },
 };
 #endif
 

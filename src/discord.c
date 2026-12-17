@@ -47,8 +47,7 @@ static CV_PossibleValue_t discordinvites_cons_t[] = {{0, "Admins Only"}, {1, "Ev
 consvar_t cv_discordinvites = CVAR_INIT ("discordinvites", "Everyone", CV_SAVE|CV_CALL, discordinvites_cons_t, DRPC_SendDiscordInfo);
 
 // Try it and find out!
-static CV_PossibleValue_t discordicon_cons_t[] = { { 0, "Normal" },{ 1, "Special" },{ 0, NULL } };
-consvar_t cv_discordicon = CVAR_INIT("discordicon", "Normal", CV_SAVE | CV_CALL, discordicon_cons_t, DRPC_UpdatePresence);
+consvar_t cv_discordicon = CVAR_INIT("discordicon", "", CV_SAVE | CV_CALL, NULL, DRPC_UpdatePresence);
 
 struct discordInfo_s discordInfo;
 
@@ -695,9 +694,9 @@ void DRPC_UpdatePresence(void)
 		discordPresence.smallImageText = charname; // Character name
 	}
 
-	if (cv_discordicon.value == 1)
+	if (cv_discordicon.string && cv_discordicon.string[0] != 0)
 	{
-		discordPresence.largeImageKey = "icon_special";
+		discordPresence.largeImageKey = cv_discordicon.string;
 	}
 
 	if (joinSecretSet == false)
