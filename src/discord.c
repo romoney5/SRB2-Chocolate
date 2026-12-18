@@ -701,6 +701,9 @@ void DRPC_UpdatePresence(void)
 
 	if (joinSecretSet == false)
 	{
+		discordPresence.button1_label = "Download SRB2 Chocolate";
+		discordPresence.button1_url = "https://github.com/romoney5/SRB2-Chocolate/";
+
 		// Not able to join? Flush the request list, if it exists.
 		DRPC_EmptyRequests();
 	}
