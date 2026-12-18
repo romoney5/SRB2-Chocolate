@@ -442,8 +442,6 @@ static const char *hook_name(Hook_State *hook)
 
 static int pcall_timed_or_untimed(Hook_State *hook)
 {
-	extern consvar_t cv_lua_profile;
-
 	if (!hud_running && cv_lua_profile.value > 0)
 	{
 		lua_timer_t *timer = LUA_BeginFunctionTimer(gL, -1 - hook->values, hook_name(hook));

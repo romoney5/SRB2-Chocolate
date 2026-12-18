@@ -204,6 +204,7 @@ static char returnWadPath[256];
 #include "../doomdef.h"
 #include "../m_misc.h"
 #include "../m_config.h"
+#include "../m_iplist.h"
 #include "../i_time.h"
 #include "../i_video.h"
 #include "../i_sound.h"

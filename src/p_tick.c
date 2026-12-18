@@ -144,6 +144,7 @@ static const char *MTConstantName(mobjtype_t type)
 		return MOBJTYPE_LIST[type];
 }
 
+#ifdef PARANOIA
 static const char *MobjTypeName(const mobj_t *mobj)
 {
 	mobjtype_t type;
@@ -156,6 +157,7 @@ static const char *MobjTypeName(const mobj_t *mobj)
 
 	return MTConstantName(type);
 }
+#endif
 
 void Command_CountMobjs_f(void)
 {

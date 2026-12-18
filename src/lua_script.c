@@ -69,6 +69,8 @@ static lua_CFunction liblist[] = {
 };
 
 // Lua asks for memory using this.
+// romoney5: disabled LUA_Alloc as an experiment
+/*
 static void *LUA_Alloc(void *ud, void *ptr, size_t osize, size_t nsize)
 {
 	(void)ud;
@@ -79,6 +81,7 @@ static void *LUA_Alloc(void *ud, void *ptr, size_t osize, size_t nsize)
 	} else
 		return Z_Realloc(ptr, nsize, PU_LUA, NULL);
 }
+*/
 
 // Panic function Lua calls when there's an unprotected error.
 // This function cannot return. Lua would kill the application anyway if it did.

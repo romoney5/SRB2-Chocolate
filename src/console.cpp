@@ -1056,7 +1056,7 @@ static fixed_t (*GetCurrentEasingFunction(void))(fixed_t, fixed_t, fixed_t)
 static std::vector<std::string> WrapString(std::string string, INT32 length, INT32 text_scale, fontdef_t font)
 {
 	INT32 width = 0;
-	std::vector<std::string> lines = { "" };
+	std::vector<std::string> final_lines = { "" };
 
 	// preserve color across lines
 	char color_char = 0x80;
@@ -1067,7 +1067,7 @@ static std::vector<std::string> WrapString(std::string string, INT32 length, INT
 
 		if (character_id & 0x80)
 		{
-			lines.front() += character_id;
+			final_lines.front() += character_id;
 			color_char = character_id;
 
 			continue;
@@ -1085,17 +1085,17 @@ static std::vector<std::string> WrapString(std::string string, INT32 length, INT
 			width = 0;
 
 			// new line
-			lines.emplace(lines.begin(), "");
-			lines.front() += color_char;
-			lines.front() += character_id;
+			final_lines.emplace(final_lines.begin(), "");
+			final_lines.front() += color_char;
+			final_lines.front() += character_id;
 		}
 		else
 		{
-			lines.front() += character_id;
+			final_lines.front() += character_id;
 		}
 	}
 
-	return lines;
+	return final_lines;
 }
 
 // draw the console background, text, and prompt if enough place

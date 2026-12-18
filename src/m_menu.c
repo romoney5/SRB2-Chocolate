@@ -11495,8 +11495,7 @@ static void M_DrawRejoinMenu(void)
 	// now, iterate through our saved IPs
 	for (UINT32 index = 0; index < M_GetSavedIPs_TotalLength(); index++)
 	{
-		boolean namepassed = false;
-		INT32 highlight = (itemOn == index + 2 ? MENUCOLOR : 0);
+		INT32 highlight = (itemOn == (INT32)index + 2 ? MENUCOLOR : 0);
 		y = currentMenu->y + 24 + (index * SERVERLINEHEIGHT);
 
 		V_DrawString(x, y, MENUCAPS|highlight, M_GetSavedIP_Name(index));

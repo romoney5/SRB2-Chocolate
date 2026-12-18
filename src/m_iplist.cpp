@@ -11,6 +11,11 @@
 /// \file  m_iplist.cpp
 /// \brief joined ip list saving/loading
 
+#include <string>
+#include <vector>
+#include <fstream>
+#include <sstream>
+
 extern "C"
 {
 #include "m_iplist.h"
@@ -19,11 +24,6 @@ extern "C"
 #include <cstdio>
 #include "d_main.h"
 }
-
-#include <string>
-#include <vector>
-#include <fstream>
-#include <sstream>
 
 struct ip_listing_t
 {
@@ -114,9 +114,7 @@ void M_SaveJoinedIPs(void)
 // romoney5: inspired by https://stackoverflow.com/questions/3910326/c-read-file-line-by-line-then-split-each-line-using-the-delimiter
 void M_LoadJoinedIPs(void)
 {
-	UINT8 index = 0;
-	char *filepath;
-	filepath = va("%s" PATHSEP IPLOGFILE, srb2home);
+	char *filepath = va("%s" PATHSEP IPLOGFILE, srb2home);
 	
 	std::ifstream file(filepath);
 	std::string line;
