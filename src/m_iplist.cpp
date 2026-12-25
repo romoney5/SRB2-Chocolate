@@ -43,9 +43,20 @@ void M_AddToJoinedIPs(char *address, char *date, char *servname)
 	if (stricmp(address, "self") == 0)
 		return;
 
-	if ((INT32)ip_list.size() > NUMLOGIP + 1)
+	if ((INT32)ip_list.size() > NUMLOGIP)
 	{
 		ip_list.erase(ip_list.end());
+	}
+
+	// remove any duplicates
+	for (size_t i = 0; i < ip_list.size(); i++)
+	{
+		if (ip_list[i].address == address)
+		{
+			ip_list.erase(std::next(ip_list.begin(), i));
+
+			i--;
+		}
 	}
 
 	// Start by moving every IP up 1 slot (dropping the last IP in the table)
