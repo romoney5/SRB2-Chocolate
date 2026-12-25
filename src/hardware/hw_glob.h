@@ -156,6 +156,7 @@ int HWR_GetShaderFromTarget(int shader_target);
 void HWR_LoadAllCustomShaders(void);
 void HWR_LoadCustomShadersFromFile(UINT16 wadnum, boolean PK3);
 const char *HWR_GetShaderName(INT32 shader);
+INT32 HWR_GetShaderID(const char *shader);
 
 extern customshaderxlat_t shaderxlat[];
 

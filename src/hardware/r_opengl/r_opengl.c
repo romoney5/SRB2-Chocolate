@@ -818,6 +818,50 @@ EXPORT void HWRAPI(SetShaderInfo) (hwdshaderinfo_t info, INT32 value)
 #endif
 }
 
+EXPORT boolean HWRAPI(PushShaderUniforms) (UINT32 shader_id, const char *uniform_name, INT32 num_values, float *values)
+{
+#ifdef GL_SHADERS
+	gl_shader_t *shader = &gl_shaders[shader_id]; // the gl_shader_t we are going to switch to
+
+	if (!shader->program)
+		shader = &gl_fallback_shader; // unusable shader, use fallback instead
+
+	GLint uniform_location = pglGetUniformLocation(shader->program, uniform_name);
+
+	if (uniform_location == -1)
+	{
+		return false;
+	}
+
+	// gl requires you to set program
+	pglUseProgram(shader->program);
+
+	switch (num_values)
+	{
+	case 1: pglUniform1f(uniform_location, values[0]); break;
+	case 2: pglUniform2f(uniform_location, values[0], values[1]); break;
+	case 3: pglUniform3f(uniform_location, values[0], values[1], values[2]); break;
+	case 4: pglUniform4f(uniform_location, values[0], values[1], values[2], values[3]); break;
+	default:
+		pglUseProgram(0);
+		return false;
+	}
+	//CONS_Printf("%d\n", pglA());
+	//GL_INVALID_OPERATION
+
+	pglUseProgram(0);
+
+	return true;
+#else
+	(void)program_id;
+	(void)uniform_name;
+	(void)num_values;
+	(void)values;
+
+	return true;
+#endif
+}
+
 EXPORT void HWRAPI(SetShader) (int slot)
 {
 #ifdef GL_SHADERS

@@ -543,7 +543,7 @@ boolean CON_Responder(event_t *ev)
 		if (modeattacking || metalrecording || marathonmode)
 			return false;
 
-		if ((key == gamecontrol[GC_CONSOLE][0] || key == gamecontrol[GC_CONSOLE][1]) && !shiftdown && !ctrldown)
+		if ((key == gamecontrol[GC_CONSOLE][0] || key == gamecontrol[GC_CONSOLE][1]) && !shiftdown)
 		{
 			consoletoggle = true;
 			console_on = !console_on;
@@ -597,14 +597,22 @@ boolean CON_Responder(event_t *ev)
 		switch (key)
 		{
 		case KEY_BACKSPACE:
-			// backspace
+		case KEY_DEL:
+			// backspace/del
 			if (console_input_cursor.first > 0)
 			{
 				if (Selection_Delete())
 					break;
 
-				console_input.erase(console_input_cursor.first - 1, 1);
-				console_input_cursor.first--;
+				if (key == KEY_DEL)
+				{
+					console_input.erase(console_input_cursor.first, 1);
+				}
+				else
+				{
+					console_input.erase(console_input_cursor.first - 1, 1);
+					console_input_cursor.first--;
+				}
 
 				console_input_cursor.second = console_input_cursor.first;
 
@@ -683,9 +691,30 @@ boolean CON_Responder(event_t *ev)
 			}
 
 			break;
+		case KEY_HOME: case KEY_END:
+		{
+			INT32 destination = key == KEY_HOME ? 0 : console_input.length();
+
+			// snap to the start/end of the input
+			console_input_cursor.first = destination;
+
+			if (!shiftdown)
+			{
+				console_input_cursor.second = console_input_cursor.first;
+			}
+
+			break;
+		}
 		case KEY_LEFTARROW: case KEY_RIGHTARROW:
 		{
 			INT32 amount = key == KEY_LEFTARROW ? -1 : 1;
+			
+			// snap word
+			if (ctrldown)
+			{
+				if (amount == 1) amount = M_JumpWord(console_input.c_str() + console_input_cursor.first);
+				else if (amount == -1) amount = M_JumpWordReverse(console_input.c_str(), console_input_cursor.first) - console_input_cursor.first;
+			}
 
 			// snap to the start/end of the selection
 			if (!shiftdown && console_input_cursor.first != console_input_cursor.second)
@@ -735,6 +764,11 @@ boolean CON_Responder(event_t *ev)
 			{
 				COM_BufInsertText(("find " + console_input).c_str());
 
+				break;
+			}
+
+			if (console_input_completions.empty())
+			{
 				break;
 			}
 
@@ -799,15 +833,6 @@ boolean CON_Responder(event_t *ev)
 				i = -1;
 			}
 		}
-	}
-
-	// ctrl modifier -- changes behavior, adds shortcuts
-	if (ctrldown)
-	{
-
-		// ...why shouldn't it eat the key? if it doesn't, it just means you
-		// can control Sonic from the console, which is silly
-		return true;//return false;
 	}
 
 	return true;

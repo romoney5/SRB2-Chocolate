@@ -739,4 +739,22 @@ const char *HWR_GetShaderName(INT32 shader)
 	return "Unknown";
 }
 
+INT32 HWR_GetShaderID(const char *shader)
+{
+	INT32 i;
+
+	if (!shader)
+	{
+		return -1;
+	}
+
+	for (i = 0; shaderxlat[i].type; i++)
+	{
+		if (!stricmp(shaderxlat[i].type, shader))
+			return shaderxlat[i].id;
+	}
+
+	return -1;
+}
+
 #endif // HWRENDER

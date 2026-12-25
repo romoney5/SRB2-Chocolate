@@ -25,9 +25,9 @@ jobs:
             echo -e "Compiling SRB2"
             make --directory=src --keep-going MINGW=1 SDL=1
             echo -e "Copying DLLs"
-            # cp $(CXX -print-file-name=libstdc++-6.dll) ./bin/
-            cp $(CXX -print-file-name=libgcc_s_dw2-1.dll) ./bin/
-            # cp $(CXX -print-file-name=libwinpthread-1.dll) ./bin/
+            # cp $(i686-w64-mingw32-g++ -print-file-name=libstdc++-6.dll) ./bin/
+            cp $(i686-w64-mingw32-g++ -print-file-name=libgcc_s_dw2-1.dll) ./bin/
+            # cp $(i686-w64-mingw32-g++ -print-file-name=libwinpthread-1.dll) ./bin/
             exit
             # make
             echo -e "0K"
