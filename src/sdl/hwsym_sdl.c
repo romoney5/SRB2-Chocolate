@@ -110,7 +110,7 @@ void *hwSym(const char *funcName, void *handle)
 
 	GETFUNC(SetShaderInfo);
 
-	GETFUNC(PushShaderUniforms);
+	GETFUNC(PushShaderUniform);
 
 	GETFUNC(SetPaletteLookup);
 	GETFUNC(CreateLightTable);

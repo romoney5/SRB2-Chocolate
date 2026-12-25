@@ -87,22 +87,24 @@ static int lib_Shader_PushUniform(lua_State *L)
 		values[i] = FixedToFloat(luaL_checkfixed(L, i + 3));
 	}
 	
+#define PUSH_UNIFORM(target) \
+{ \
+	INT32 shader = HWR_GetShaderFromTarget(target); \
+	 \
+	HWD.pfnPushShaderUniform(shader, uniform_name, num_values, values); \
+}
+
 	if (shader_id != -1)
 	{
-		INT32 shader = HWR_GetShaderFromTarget(shader_id);
-
-		if (!HWD.pfnPushShaderUniforms(shader, uniform_name, num_values, values))
-			return luaL_error(L, "failed to set uniform name");
+		PUSH_UNIFORM(shader_id);
 	}
 	else
 	{
 		for (size_t i = 0; i < NUMSHADERTARGETS; i++)
-		{
-			INT32 shader = HWR_GetShaderFromTarget(i);
-
-			HWD.pfnPushShaderUniforms(shader, uniform_name, num_values, values);
-		}
+			PUSH_UNIFORM(i);
 	}
+
+#undef PUSH_UNIFORM
 #endif // HWRENDER
 
 	return 0;

@@ -70,7 +70,7 @@ EXPORT void HWRAPI(UnSetShader) (void);
 
 EXPORT void HWRAPI(SetShaderInfo) (hwdshaderinfo_t info, INT32 value);
 
-EXPORT boolean HWRAPI(PushShaderUniforms) (UINT32 shader_id, const char *uniform_name, INT32 num_values, float *values);
+EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_name, INT32 num_values, float *values);
 
 EXPORT void HWRAPI(SetPaletteLookup)(UINT8 *lut);
 EXPORT UINT32 HWRAPI(CreateLightTable)(RGBA_t *hw_lighttable);
@@ -127,7 +127,7 @@ struct hwdriver_s
 
 	SetShaderInfo       pfnSetShaderInfo;
 
-	PushShaderUniforms  pfnPushShaderUniforms;
+	PushShaderUniform  pfnPushShaderUniform;
 
 	SetPaletteLookup    pfnSetPaletteLookup;
 	CreateLightTable    pfnCreateLightTable;

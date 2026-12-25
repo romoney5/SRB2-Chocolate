@@ -1926,7 +1926,7 @@ static void Impl_InitOpenGL(void)
 
 	HWD.pfnSetShaderInfo    = hwSym("SetShaderInfo",NULL);
 
-	HWD.pfnPushShaderUniforms=hwSym("PushShaderUniforms",NULL);
+	HWD.pfnPushShaderUniform= hwSym("PushShaderUniform",NULL);
 
 	HWD.pfnSetPaletteLookup = hwSym("SetPaletteLookup",NULL);
 	HWD.pfnCreateLightTable = hwSym("CreateLightTable",NULL);
