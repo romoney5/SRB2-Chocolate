@@ -592,6 +592,7 @@ typedef void 	(APIENTRY *PFNglUniform4f)			(GLint, GLfloat, GLfloat, GLfloat, GL
 typedef void 	(APIENTRY *PFNglUniform1fv)			(GLint, GLsizei, const GLfloat*);
 typedef void 	(APIENTRY *PFNglUniform2fv)			(GLint, GLsizei, const GLfloat*);
 typedef void 	(APIENTRY *PFNglUniform3fv)			(GLint, GLsizei, const GLfloat*);
+typedef void 	(APIENTRY *PFNglUniform4fv)			(GLint, GLsizei, const GLfloat *);
 typedef GLint 	(APIENTRY *PFNglGetUniformLocation)	(GLuint, const GLchar*);
 
 static PFNglCreateShader pglCreateShader;
@@ -614,6 +615,7 @@ static PFNglUniform4f pglUniform4f;
 static PFNglUniform1fv pglUniform1fv;
 static PFNglUniform2fv pglUniform2fv;
 static PFNglUniform3fv pglUniform3fv;
+static PFNglUniform4fv pglUniform4fv;
 static PFNglGetUniformLocation pglGetUniformLocation;
 
 // 13062019
@@ -715,6 +717,7 @@ void SetupGLFunc4(void)
 	pglUniform1fv = GetGLFunc("glUniform1fv");
 	pglUniform2fv = GetGLFunc("glUniform2fv");
 	pglUniform3fv = GetGLFunc("glUniform3fv");
+	pglUniform4fv = GetGLFunc("glUniform4fv");
 	pglGetUniformLocation = GetGLFunc("glGetUniformLocation");
 #endif
 
@@ -818,7 +821,7 @@ EXPORT void HWRAPI(SetShaderInfo) (hwdshaderinfo_t info, INT32 value)
 #endif
 }
 
-EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_name, INT32 num_values, float *values)
+EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_name, INT32 num_items, INT32 num_components, float *values)
 {
 #ifdef GL_SHADERS
 	gl_shader_t *shader = &gl_shaders[shader_id]; // the gl_shader_t we are going to switch to
@@ -836,12 +839,12 @@ EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_
 	// gl requires you to set program
 	pglUseProgram(shader->program);
 
-	switch (num_values)
+	switch (num_components)
 	{
-	case 1: pglUniform1f(uniform_location, values[0]); break;
-	case 2: pglUniform2f(uniform_location, values[0], values[1]); break;
-	case 3: pglUniform3f(uniform_location, values[0], values[1], values[2]); break;
-	case 4: pglUniform4f(uniform_location, values[0], values[1], values[2], values[3]); break;
+	case 1: pglUniform1fv(uniform_location, num_items, values); break;
+	case 2: pglUniform2fv(uniform_location, num_items, values); break;
+	case 3: pglUniform3fv(uniform_location, num_items, values); break;
+	case 4: pglUniform4fv(uniform_location, num_items, values); break;
 	default:
 		pglUseProgram(0);
 		return false;
