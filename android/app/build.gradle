@@ -74,6 +74,7 @@ android {
                     arguments "BUILD_TYPE=release"
                 }
             }
+            signingConfig = signingConfigs.debug
         }
         debug {
             externalNativeBuild {
