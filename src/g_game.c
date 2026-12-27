@@ -2166,7 +2166,7 @@ boolean G_Responder(event_t *ev)
 {
 	// any other key pops up menu if in demos
 	if (gameaction == ga_nothing && !singledemo &&
-		((demoplayback && !modeattacking && !titledemo) || gamestate == GS_TITLESCREEN))
+		((demoplayback && !modeattacking && !titledemo) || gamestate == GS_TITLESCREEN) || menuactive) // romoney5: always back out of the console
 	{
 		INT32 key = ev->key;
 		boolean android_usingfinger = (ev->type == ev_touchdown || ev->type == ev_touchup);

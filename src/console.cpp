@@ -237,7 +237,7 @@ void CON_Toggle(void)
 		if (I_KeyboardOnScreen())
 			I_CloseScreenKeyboard();
 	}
-	else if (!I_KeyboardOnScreen())
+	else
 	{
 		// Show the virtual keyboard
 		I_ShowVirtualKeyboard(NULL, 0);
@@ -523,7 +523,7 @@ void CON_Init(void)
 		con_started = true;
 		con_startup = false;
 		con_refresh = false; // disable explicit screen refresh
-		console_on = true;
+		console_on = false;
 
 		Unlock_state();
 	}
@@ -877,13 +877,13 @@ boolean CON_Responder(event_t *ev)
 #ifdef VIRTUAL_KEYBOARD
 static void CON_ScreenKeyboardInput(char *text, size_t length)
 {
-	if (!consoletoggle && console_on)
+	if (console_on)
 	{
 		Selection_Delete();
 
 		console_input.insert(console_input_cursor.first, text);
 
-		console_input_cursor.first += length;
+		console_input_cursor.first += (INT32)length;
 		console_input_cursor.second = console_input_cursor.first;
 	}
 }
@@ -1189,12 +1189,6 @@ static void CON_DrawConsole(void)
 		console_animation -= delta * cons_speed.value / 72;
 
 	console_animation = std::clamp(console_animation, 0, FRACUNIT);
-
-#ifdef VIRTUAL_KEYBOARD
-	// Close the console if the screen keyboard is not visible
-	if (console_on && !I_KeyboardOnScreen())
-		CON_Toggle();
-#endif
 
 	if (console_animation > 0.f)
 	{
