@@ -1337,6 +1337,7 @@ static menuitem_t OP_P1ControlsMenu[] =
 	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Accel. scale",      &cv_accelscale, 120},
 	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Accel. tilt",       &cv_acceltilt, 130},
 	{IT_STRING | IT_CVAR | IT_CV_SLIDER, NULL, "Accel. deadzone",   &cv_acceldeadzone, 140},
+#endif
 
 	{IT_SUBMENU | IT_STRING, NULL, "\x81""Banpyura Options...", &OP_P1BanpyuraOptionsDef,	160},
 };
@@ -2429,7 +2430,7 @@ menu_t MP_ConnectDef =
 
 menu_t MP_RejoinDef =
 {
-	MTREE2(MN_MP_MAIN, MN_MP_SERVER),
+	MTREE2(MN_MP_MAIN, MN_MP_SERVER), 0,
 	"M_MULTI",
 	sizeof (MP_RejoinMenu)/sizeof (menuitem_t),
 	&MP_MainDef,
@@ -18210,7 +18211,6 @@ static void M_DrawMainVideoMenu(void)
 static void M_DrawResolutionOptions(void)
 {
 	M_DrawGenericMenu();
-	M_DrawResolutionString(currentMenu->y+currentMenu->menuitems[1].alphaKey);
 }
 #endif
 

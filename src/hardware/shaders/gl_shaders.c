@@ -41,6 +41,7 @@ typedef void   (R_GL_APIENTRY *PFNglUniform4f)          (GLint, GLfloat, GLfloat
 typedef void   (R_GL_APIENTRY *PFNglUniform1fv)         (GLint, GLsizei, const GLfloat*);
 typedef void   (R_GL_APIENTRY *PFNglUniform2fv)         (GLint, GLsizei, const GLfloat*);
 typedef void   (R_GL_APIENTRY *PFNglUniform3fv)         (GLint, GLsizei, const GLfloat*);
+typedef void   (R_GL_APIENTRY *PFNglUniform4fv)         (GLint, GLsizei, const GLfloat*);
 typedef void   (R_GL_APIENTRY *PFNglUniformMatrix4fv)   (GLint, GLsizei, GLboolean, const GLfloat *);
 typedef GLint  (R_GL_APIENTRY *PFNglGetUniformLocation) (GLuint, const GLchar*);
 typedef GLint  (R_GL_APIENTRY *PFNglGetAttribLocation)  (GLuint, const GLchar*);
@@ -67,6 +68,7 @@ static PFNglUniform4f pglUniform4f;
 static PFNglUniform1fv pglUniform1fv;
 static PFNglUniform2fv pglUniform2fv;
 static PFNglUniform3fv pglUniform3fv;
+static PFNglUniform4fv pglUniform4fv;
 static PFNglUniformMatrix4fv pglUniformMatrix4fv;
 static PFNglGetUniformLocation pglGetUniformLocation;
 
@@ -189,6 +191,7 @@ void Shader_LoadFunctions(void)
 	pglUniform1fv = GLBackend_GetFunction("glUniform1fv");
 	pglUniform2fv = GLBackend_GetFunction("glUniform2fv");
 	pglUniform3fv = GLBackend_GetFunction("glUniform3fv");
+	pglUniform4fv = GLBackend_GetFunction("glUniform4fv");
 	pglUniformMatrix4fv = GLBackend_GetFunction("glUniformMatrix4fv");
 	pglGetUniformLocation = GLBackend_GetFunction("glGetUniformLocation");
 #ifdef HAVE_GLES2
@@ -809,4 +812,39 @@ void Shader_SetSampler(gluniform_t uniform, GLint value)
 
 	if (shader->uniforms[uniform] != -1)
 		pglUniform1i(shader->uniforms[uniform], value);
+}
+
+boolean Shader_PushUniform(UINT32 shader_id, const char *uniform_name, INT32 num_items, INT32 num_components, float *values)
+{
+	gl_shader_t *shader = &gl_shaders[shader_id]; // the gl_shader_t we are going to switch to
+
+	if (!shader->program)
+		shader = &gl_fallback_shader; // unusable shader, use fallback instead
+
+	GLint uniform_location = pglGetUniformLocation(shader->program, uniform_name);
+
+	if (uniform_location == -1)
+	{
+		return false;
+	}
+
+	// gl requires you to set program
+	pglUseProgram(shader->program);
+
+	switch (num_components)
+	{
+		case 1: pglUniform1fv(uniform_location, num_items, values); break;
+		case 2: pglUniform2fv(uniform_location, num_items, values); break;
+		case 3: pglUniform3fv(uniform_location, num_items, values); break;
+		case 4: pglUniform4fv(uniform_location, num_items, values); break;
+		default:
+			pglUseProgram(0);
+		return false;
+	}
+	//CONS_Printf("%d\n", pglA());
+	//GL_INVALID_OPERATION
+
+	pglUseProgram(0);
+
+	return true;
 }

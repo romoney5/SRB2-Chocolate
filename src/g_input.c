@@ -968,7 +968,7 @@ void G_ResetMice(void)
 boolean G_CanUseAccelerometer(void)
 {
 #ifdef ACCELEROMETER
-	return (cv_useaccelerometer.value && (!(menuactive || paused || con_destlines || chat_on || gamestate != GS_LEVEL)));
+	return (cv_useaccelerometer.value && (!(menuactive || paused || console_on || chat_on || gamestate != GS_LEVEL)));
 #endif
 }
 

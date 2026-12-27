@@ -37,6 +37,11 @@
 #include "../hu_stuff.h"
 #include "d_net.h"
 #include "../r_main.h"
+
+#ifdef TOUCHINPUTS
+#include "../ts_draw.h"
+#endif
+
 #include <time.h>
 #if defined (__GNUC__) || defined (__unix__)
 #include <unistd.h>

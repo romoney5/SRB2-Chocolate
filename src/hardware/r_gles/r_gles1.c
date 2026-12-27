@@ -69,6 +69,17 @@ boolean GLBackend_LoadExtraFunctions(void)
 
 #undef GETOPENGLFUNC
 
+EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_name, INT32 num_items, INT32 num_components, float *values)
+{
+	(void)shader_id;
+	(void)uniform_name;
+	(void)num_items;
+	(void)num_components;
+	(void)values;
+
+	return true;
+}
+
 EXPORT void HWRAPI(SetShader) (int type)
 {
 	(void)type;

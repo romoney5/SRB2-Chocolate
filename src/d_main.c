@@ -752,10 +752,6 @@ static tic_t oldentertics = 0;
 
 void D_SRB2Loop(void)
 {
-#if defined(__ANDROID__)
-	boolean firstframe = false;
-#endif
-
 	if (dedicated)
 		server = true;
 
@@ -1007,15 +1003,6 @@ static void D_RunFrame(void)
 
 		LUA_Step();
 		LUA_HTTPProcessCallbacks();
-
-#if defined(__ANDROID__)
-		if (!firstframe)
-		{
-			COM_ImmedExecute("cls;version"); // hack to start on a nice clear console screen.
-			CON_ClearHUD();
-			firstframe = true;
-		}
-#endif
 
 		// Fully completed frame made.
 		finishprecise = I_GetPreciseTime();

@@ -145,6 +145,11 @@ EXPORT void HWRAPI(SetShaderInfo) (hwdshaderinfo_t info, INT32 value)
 	Shader_SetInfo(info, value);
 }
 
+EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_name, INT32 num_items, INT32 num_components, float *values)
+{
+	return Shader_PushUniform(shader_id, uniform_name, num_items, num_components, values);
+}
+
 EXPORT void HWRAPI(SetShader) (int type)
 {
 	if (type == SHADER_NONE)
@@ -360,35 +365,36 @@ EXPORT void HWRAPI(ClearMipMapCache) (void)
 // Writes screen texture tex into dst_data.
 // Pixel format is 24-bit RGB. Row order is top to bottom.
 // Dimensions are screen_width * screen_height.
-EXPORT void HWRAPI(ReadScreenTexture) (int tex, UINT8 *dst_data)
+EXPORT void HWRAPI(ReadScreenTexture) (int tex, UINT8 *dest, INT32 scale)
 {
-	INT32 i;
-	int dst_stride = screen_width * 3; // stride between rows of image data
-	GLubyte*top = (GLvoid*)dst_data, *bottom = top + dst_stride * (screen_height - 1);
-	GLubyte *row;
-	row = malloc(dst_stride);
-	if (!row) return;
-	// at the time this function is called, generic2 can be found drawn on the framebuffer
-	// if some other screen texture is needed, draw it to the framebuffer
-	// and draw generic2 back after reading the framebuffer.
-	// this hack is for some reason **much** faster than the simple solution of using glGetTexImage.
+	const INT32 stride = (screen_width/scale)*3;
+	INT32 scanlines = screen_height;
+	GLubyte *image; // romoney5: msvc doesn't support "restrict?"
+
 	if (tex != HWD_SCREENTEXTURE_GENERIC2)
 		DrawScreenTexture(tex, NULL, 0);
+	image = malloc(screen_width*screen_height*3);
 	pglPixelStorei(GL_PACK_ALIGNMENT, 1);
-	pglReadPixels(0, 0, screen_width, screen_height, GL_RGB, GL_UNSIGNED_BYTE, dst_data);
+	pglReadPixels(0, 0, screen_width, screen_height, GL_RGB, GL_UNSIGNED_BYTE, image);
 	if (tex != HWD_SCREENTEXTURE_GENERIC2)
 		DrawScreenTexture(HWD_SCREENTEXTURE_GENERIC2, NULL, 0);
-	// Flip image upside down.
-	// In other words, convert OpenGL's "bottom->top" row order into "top->bottom".
-	for(i = 0; i < screen_height/2; i++)
+
+	// TODO the downscaling happens in the screen capture code now,
+	// yet we're still doing this on the CPU? sheesh...
+	// this is where actual knowledge of OpenGL would've come in handy
+	image += scanlines*screen_width*3;
+	while ((scanlines -= scale) >= 0)
 	{
-		memcpy(row, top, dst_stride);
-		memcpy(top, bottom, dst_stride);
-		memcpy(bottom, row, dst_stride);
-		top += dst_stride;
-		bottom -= dst_stride;
+		image -= screen_width*scale*3;
+		if (scale == 1)
+			memcpy(dest, image, stride);
+		else for (INT32 i = 0; i < stride; i += 3)
+				memcpy(dest + i, image + i*scale, 3);
+		dest += stride;
 	}
-	free(row);
+
+	// ...yet still, restrict doesn't make the inner loop any faster
+	free(image - ((screen_height % scale) * screen_width*3));
 }
 
 

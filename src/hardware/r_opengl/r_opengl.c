@@ -493,9 +493,10 @@ EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_
 
 	return true;
 #else
-	(void)program_id;
+	(void)shader_id;
 	(void)uniform_name;
-	(void)num_values;
+	(void)num_items;
+	(void)num_components;
 	(void)values;
 
 	return true;

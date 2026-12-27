@@ -156,6 +156,7 @@ void Shader_CleanPrograms(void);
 void Shader_SetUniforms(FSurfaceInfo *Surface, GLRGBAFloat *poly, GLRGBAFloat *tint, GLRGBAFloat *fade);
 void Shader_SetSampler(gluniform_t uniform, GLint value);
 #define Shader_SetIntegerUniform Shader_SetSampler
+boolean Shader_PushUniform(UINT32 shader_id, const char *uniform_name, INT32 num_items, INT32 num_components, float *values);
 void Shader_SetInfo(hwdshaderinfo_t info, INT32 value);
 
 #ifdef HAVE_GLES2

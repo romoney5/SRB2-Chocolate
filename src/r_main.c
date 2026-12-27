@@ -1047,20 +1047,6 @@ fixed_t R_GetFOV(void)
 	return cv_fov.value;
 }
 
-fixed_t R_AdjustFOV(fixed_t ftan)
-{
-	fixed_t aspect = FixedDiv(vid.width, vid.height);
-	fixed_t baseaspect = FixedDiv(FRACUNIT, FixedDiv(BASEVIDWIDTH, BASEVIDHEIGHT));
-
-	// (vid.width / vid.height) * (1.0 / (BASEVIDWIDTH / BASEVIDHEIGHT))
-	fixed_t resmul = FixedMul(aspect, baseaspect);
-
-	if (resmul > FRACUNIT)
-		return FixedMul(ftan, resmul);
-
-	return ftan;
-}
-
 //
 // R_IsPointInSector
 //

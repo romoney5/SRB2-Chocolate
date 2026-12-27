@@ -421,7 +421,6 @@ static void Impl_SetupSoftwareBuffer(void)
 	size_t size;
 
 	vid.rowbytes = vid.width * vid.bpp;
-	vid.direct = NULL;
 
 	free(vid.buffer);
 
@@ -437,8 +436,6 @@ static void Impl_SetupSoftwareBuffer(void)
 	else
 		I_Error("%s", M_GetText("Not enough memory for video buffer\n"));
 }
-
-static SDL_Rect src_rect = { 0, 0, 0, 0 };
 
 static SDL_bool SDLSetMode(INT32 width, INT32 height, SDL_bool fullscreen, SDL_bool reposition)
 {
@@ -572,8 +569,7 @@ static void Impl_SetDefaultWindowSizes(void)
 	static char *default_height = NULL;
 
 	INT32 native_width, native_height;
-	if (!VID_GetNativeResolution(&native_width, &native_height))
-		return;
+	VID_GetNativeResolution(&native_width, &native_height);
 
 	char *result, *buffer1, *buffer2;
 
@@ -817,10 +813,13 @@ static void TimingInfo(void)
 	{
 		CONS_Printf(" Unknown mode %d\n", mode);
 	}
-#else
+#endif
+}
+
+static void VID_Command_Info_f (void)
+{
 	SurfaceInfo(bufSurface, M_GetText("Current Engine Mode"));
 	SurfaceInfo(vidSurface, M_GetText("Current Video Mode"));
-#endif
 }
 
 static void VID_Command_ModeList_f(void)
@@ -997,17 +996,9 @@ static void Impl_HandleWindowEvent(SDL_WindowEvent evt)
 			kbfocus = SDL_FALSE;
 			mousefocus = SDL_FALSE;
 			break;
-		case SDL_WINDOWEVENT_SIZE_CHANGED:
-			if ((SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == 0)
-			{
-				if (realwidth != evt.data1 || realheight != evt.data2)
-					SCR_SetSizeNoRestore(evt.data1, evt.data2);
-				SCR_SetDefaultMode(evt.data1, evt.data2);
-			}
-			break;
-		case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+		/*case SDL_WINDOWEVENT_DISPLAY_CHANGED:
 			Impl_SetDefaultWindowSizes();
-			break;
+			break;*/
 		case SDL_WINDOWEVENT_SIZE_CHANGED:
 #if defined(__ANDROID__)
 			windowWidth = evt.data1;
@@ -1029,13 +1020,20 @@ static void Impl_HandleWindowEvent(SDL_WindowEvent evt)
 					changed = true;
 #endif
 				appWindowWidth = appWindowHeight = 0;
+
+				if ((SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == 0)
+				{
+					if (realwidth != evt.data1 || realheight != evt.data2)
+						SCR_SetSizeNoRestore(evt.data1, evt.data2);
+					SCR_SetDefaultMode(evt.data1, evt.data2);
+				}
 			}
 
 #ifdef NATIVESCREENRES
 			if (cv_nativeres.value && changed)
 			{
 				SCR_CheckNativeMode();
-				setmodeneeded = vid.modenum + 1;
+				vid.change.set = VID_RESOLUTION_CHANGED;
 
 				// Stealth change current resolution divider variable
 				if (cv_nativeresauto.value)
@@ -2182,11 +2180,9 @@ INT32 VID_CheckRenderer(void)
 			Impl_RenderContextCreate();
 #endif
 #endif
-
-		setrenderneeded = 0;
 	}
 
-	SDL_bool center = setmodeneeded ? SDL_TRUE : SDL_FALSE;
+	SDL_bool center = vid.change.set ? SDL_TRUE : SDL_FALSE;
 
 #if 0
 	// STAR NOTE: further break away
