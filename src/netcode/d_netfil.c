@@ -192,6 +192,12 @@ UINT8 *PutFileNeeded(UINT16 firstfile)
 
 		nameonly(strcpy(wadfilename, wadfiles[i]->filename));
 
+#ifdef USE_ANDROID_PK3
+		// Don't put android.pk3 in the list
+		if (!strcmp(wadfilename, ANDROID_PK3_FILENAME))
+			continue;
+#endif
+
 		// Look below at the WRITE macros to understand what these numbers mean.
 		if (p + 1 + 4 + min(strlen(wadfilename) + 1, MAX_WADPATH) + 16 > p_start + MAXFILENEEDED)
 		{
@@ -328,6 +334,16 @@ UINT8 CL_CheckDownloadable(boolean direct)
 			else //if (fileneeded[i].willsend == WILLSEND_NO)
 				dlstatus = DLSTATUS_WONTSEND;
 		}
+
+	if (direct && dlstatus) // bitten hack was !dlstatus
+	{
+		if (!I_SystemStoragePermission()) // No storage permission
+			dlstatus = DLSTATUS_NOPERMS;
+		else if (M_CheckParm("-nodownload")) // Downloading locally disabled
+			dlstatus = DLSTATUS_NODOWNLOAD;
+		else
+			return true;
+	}
 
 	// Downloading locally disabled
 	if (direct && !dlstatus && M_CheckParm("-nodownload"))
@@ -486,7 +502,15 @@ INT32 CL_CheckFiles(void)
 		CONS_Debug(DBG_NETPLAY, "game is modified; only doing basic checks\n");
 		for (i = 0, j = mainwads; i < fileneedednum || j < numwadfiles;)
 		{
-			if (j < numwadfiles && !wadfiles[j]->important)
+			boolean important = (wadfiles[j]->important);
+
+#ifdef USE_ANDROID_PK3
+			nameonly(strcpy(wadfilename, wadfiles[j]->filename));
+			if (!strcmp(wadfilename, ANDROID_PK3_FILENAME))
+				important = false;
+#endif
+
+			if (j < numwadfiles && !important)
 			{
 				// Unimportant on our side.
 				++j;
@@ -530,6 +554,16 @@ INT32 CL_CheckFiles(void)
 		}
 		else
 		{
+			nameonly(strcpy(wadfilename, fileneeded[i].filename));
+
+#ifdef USE_ANDROID_PK3
+			if (!strcmp(wadfilename, ANDROID_PK3_FILENAME))
+			{
+				CONS_Debug(DBG_NETPLAY, "Android resource, already loaded\n");
+				fileneeded[i].status = FS_OPEN;
+				continue;
+			}
+#endif
 			// Check in already loaded files
 			for (j = mainwads; j < numwadfiles; j++)
 			{
@@ -1406,6 +1440,9 @@ void PT_FileFragment(SINT8 node, INT32 netconsole)
 		&& strcmp(filename, "characters.pk3")
 		&& strcmp(filename, "patch.pk3")
 		&& strcmp(filename, "music.pk3")
+#ifdef USE_ANDROID_PK3
+		&& strcmp(filename, ANDROID_PK3_FILENAME)
+#endif
 		))
 		I_Error("Tried to download \"%s\"", filename);
 

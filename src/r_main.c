@@ -41,6 +41,9 @@
 #include "hardware/hw_main.h"
 #endif
 
+// Android
+#include "android/apk_nativescreenres.h"
+
 // Fineangles in the SCREENWIDTH wide window.
 #define FIELDOFVIEW 2048
 
@@ -146,7 +149,6 @@ static CV_PossibleValue_t shadow_cons_t[] = {{0, "Off"}, {1, "Drop"}, {2, "Sprit
 
 static void R_SetFov(fixed_t playerfov);
 
-static void Fov_OnChange(void);
 static void ChaseCam_OnChange(void);
 static void ChaseCam2_OnChange(void);
 static void FlipCam_OnChange(void);
@@ -165,15 +167,15 @@ consvar_t cv_shadow = CVAR_INIT ("shadow", "Drop", CV_SAVE, shadow_cons_t, NULL)
 consvar_t cv_skybox = CVAR_INIT ("skybox", "On", CV_SAVE, CV_OnOff, NULL);
 consvar_t cv_allowmlook = CVAR_INIT ("allowmlook", "Yes", CV_NETVAR|CV_ALLOWLUA, CV_YesNo, NULL);
 consvar_t cv_showhud = CVAR_INIT ("showhud", "Yes", CV_CALL|CV_ALLOWLUA,  CV_YesNo, R_SetViewSize);
-consvar_t cv_translucenthud = CVAR_INIT ("translucenthud", "10", CV_SAVE, translucenthud_cons_t, NULL);
+consvar_t cv_translucenthud = CVAR_INIT ("translucenthud", "10", CV_SAVE|APK_CV_SLIDER_SAFE, translucenthud_cons_t, NULL);
 consvar_t cv_moviemodeinfo = CVAR_INIT ("moviemodeinfo", "Yes", CV_ALLOWLUA|CV_CLIENT,  CV_YesNo, NULL);
 
 consvar_t cv_translucency = CVAR_INIT ("translucency", "On", CV_SAVE, CV_OnOff, NULL);
 consvar_t cv_drawdist = CVAR_INIT ("drawdist", "Infinite", CV_SAVE, drawdist_cons_t, NULL);
 consvar_t cv_drawdist_nights = CVAR_INIT ("drawdist_nights", "2048", CV_SAVE, drawdist_cons_t, NULL);
 consvar_t cv_drawdist_precip = CVAR_INIT ("drawdist_precip", "1024", CV_SAVE, drawdist_precip_cons_t, NULL);
-consvar_t cv_fov = CVAR_INIT ("fov", "90", CV_SAVE|CV_FLOAT|CV_CALL, fov_cons_t, Fov_OnChange);
-consvar_t cv_fovadjust = CVAR_INIT ("fovadjust", "On", CV_SAVE|CV_CALL, CV_OnOff, Fov_OnChange);
+consvar_t cv_fov = CVAR_INIT ("fov", "90", CV_SAVE|CV_FLOAT|CV_CALL, fov_cons_t, R_SetViewSize);
+consvar_t cv_fovadjust = CVAR_INIT ("fovadjust", "On", CV_SAVE|CV_CALL, CV_OnOff, R_SetViewSize);
 consvar_t cv_fovchange = CVAR_INIT ("fovchange", "Off", CV_SAVE, CV_OnOff, NULL);
 consvar_t cv_maxportals = CVAR_INIT ("maxportals", "2", CV_SAVE, maxportals_cons_t, NULL);
 consvar_t cv_secbright = CVAR_INIT("r_secbright", "0", CV_SAVE|CV_CLIENT, secbright_cons_t, NULL);
@@ -228,10 +230,6 @@ void SplitScreen_OnChange(void)
 				break;
 			}
 	}
-}
-static void Fov_OnChange(void)
-{
-	R_SetViewSize();
 }
 
 static void ChaseCam_OnChange(void)
@@ -579,9 +577,6 @@ static inline void R_InitLightTables(void)
 
 static struct {
 	angle_t rollangle; // pre-shifted by fineshift
-#ifdef WOUGHMP_WOUGHMP
-	fixed_t fisheye;
-#endif
 
 	fixed_t zoomneeded;
 	INT32 *scrmap;
@@ -589,16 +584,15 @@ static struct {
 
 	INT32 x1; // clip rendering horizontally for efficiency
 	INT16 *ceilingclip, *floorclip;
+
 #ifdef WOUGHMP_WOUGHMP
+	fixed_t fisheye;
 	float *fisheyemap;
 #endif
 
 	boolean use;
 } viewmorph = {
 	0,
-#ifdef WOUGHMP_WOUGHMP
-	0,
-#endif
 
 	FRACUNIT,
 	NULL,
@@ -606,12 +600,26 @@ static struct {
 
 	0,
 	NULL, NULL,
+
 #ifdef WOUGHMP_WOUGHMP
-	NULL,
+	0, NULL,
 #endif
 
 	false
 };
+
+angle_t R_GetLocalViewRollAngle(player_t *player)
+{
+	angle_t ang = player->viewrollangle;
+#if defined(ACCELEROMETER) && defined(ACCELEROMETER_TILT_VIEW)
+	if (cv_useaccelerometer.value && gamestate == GS_LEVEL && player == &players[consoleplayer] && !splitscreen)
+	{
+		fixed_t accelangle = FixedDiv(acceltilt * FRACUNIT, 4096<<FRACBITS);
+		ang += FixedAngle(FixedMul(accelangle, 90<<FRACBITS));
+	}
+#endif
+	return ang;
+}
 
 void R_CheckViewMorph(void)
 {
@@ -621,7 +629,7 @@ void R_CheckViewMorph(void)
 	INT32 end, vx, vy, pos, usedpos;
 	INT32 usedx, usedy, halfwidth = vid.width/2, halfheight = vid.height/2;
 
-	angle_t rollangle = players[displayplayer].viewrollangle;
+	angle_t rollangle = R_GetLocalViewRollAngle(&players[displayplayer]);
 #ifdef WOUGHMP_WOUGHMP
 	fixed_t fisheye = cv_cam2_turnmultiplier.value; // temporary test value
 #endif
@@ -877,7 +885,6 @@ void R_ApplyViewMorph(void)
 			vid.width*vid.bpp, vid.height, vid.width*vid.bpp, vid.width);
 }
 
-
 //
 // R_SetViewSize
 // Do not really change anything here,
@@ -974,12 +981,25 @@ fixed_t R_GetPlayerFov(player_t *player)
 	return max(MINFOV*FRACUNIT, min(fov, MAXFOV*FRACUNIT));
 }
 
+fixed_t R_AdjustFOV(fixed_t ftan)
+{
+	fixed_t aspect = FixedDiv(vid.width, vid.height);
+	fixed_t baseaspect = FixedDiv(FRACUNIT, FixedDiv(BASEVIDWIDTH, BASEVIDHEIGHT));
+	fixed_t resmul = FixedMul(aspect, baseaspect); // (vid.width / vid.height) * (1.0 / (BASEVIDWIDTH / BASEVIDHEIGHT))
+	if (resmul > FRACUNIT)
+		return FixedMul(ftan, resmul);
+	return ftan;
+}
+
 static void R_SetFov(fixed_t playerfov)
 {
 	angle_t fov = FixedAngle(playerfov/2) + ANGLE_90;
 	fovtan = FixedMul(FINETANGENT(fov >> ANGLETOFINESHIFT), viewmorph.zoomneeded);
 	if (splitscreen == 1) // Splitscreen FOV should be adjusted to maintain expected vertical view
 		fovtan = 17*fovtan/10;
+
+	if (cv_fovadjust.value)
+		fovtan = R_AdjustFOV(fovtan);
 
 	// this is only used for planes rendering in software mode
 	INT32 j = viewheight*16;
@@ -1604,6 +1624,9 @@ void R_RenderPlayerView(player_t *player)
 	// check for new console commands.
 	NetUpdate();
 
+	if (I_AppOnBackground())
+		return;
+
 	// The head node is the last node output.
 
 	Mask_Pre(&masks[nummasks - 1]);
@@ -1700,6 +1723,11 @@ void R_RegisterEngineStuff(void)
 	// Do nothing for dedicated server
 	if (dedicated)
 		return;
+
+#ifdef MOBILE_PLATFORM // Android: Override CVARs //
+	// Android: Change the default draw distance
+	cv_drawdist.defaultvalue = "4096";
+#endif
 
 	CV_RegisterVar(&cv_homremoval);
 	CV_RegisterVar(&cv_translucency);

@@ -55,6 +55,12 @@
 #include "lua_hudlib_drawlist.h"
 #include "lua_hook.h"
 
+// SRB2Android
+#ifdef TOUCHINPUTS
+#include "ts_main.h"
+#endif
+#include "android/apk_main.h"
+
 // coords are scaled
 #define HU_INPUTX 0
 #define HU_INPUTY 0
@@ -173,6 +179,10 @@ static tic_t cechoduration = 5*TICRATE;
 static INT32 cechoflags = 0;
 
 static huddrawlist_h luahuddrawlist_scores;
+
+// SRB2Android
+static UINT32 chatsnapflags;
+static boolean mobilechat = false;
 
 //======================================================================
 //                          HEADS UP INIT
@@ -891,6 +901,12 @@ void HU_Ticker(void)
 	else
 		hu_showscores = false;
 
+#ifdef VIRTUAL_KEYBOARD
+	// Close the chat if the keyboard isn't visible
+	if (chat_on && !I_KeyboardOnScreen())
+		HU_CloseChat(false);
+#endif
+
 	if (chat_on)
 	{
 		// count down the scroll timer.
@@ -941,6 +957,10 @@ static void HU_sendChatMessage(void)
 	char *msg = &buf[2];
 	size_t ci;
 	INT32 target = 0;
+
+#ifdef VIRTUAL_KEYBOARD
+	I_CloseScreenKeyboard();
+#endif
 
 	// if our message was nothing but spaces, don't send it.
 	if (HU_chatboxContainsOnlySpaces())
@@ -1039,6 +1059,11 @@ void HU_clearChatChars(void)
 	}
 
 	I_UpdateMouseGrab();
+
+#ifdef VIRTUAL_KEYBOARD
+	// Android: typing junk
+	I_CloseScreenKeyboard();
+#endif
 }
 
 // deletes currently selected chat characters
@@ -1070,6 +1095,20 @@ static void Chat_DeleteSelection(void)
 
 	c_selection = c_input = start;
 }
+
+#if defined(VIRTUAL_KEYBOARD)
+static void HU_ChatHandleVirt(char *text, size_t length)
+{
+	size_t chatlen = strlen(w_chat);
+	size_t textlen = strlen(text);
+	if (chatlen+textlen > HU_MAXMSGLEN)
+		return;
+
+	memmove(&w_chat[c_input + textlen], &w_chat[c_input], textlen);
+	memcpy(&w_chat[c_input], text, textlen); // copy all of that.
+	c_input += textlen;
+}
+#endif
 
 //
 // Returns true if key eaten
@@ -1114,20 +1153,16 @@ boolean HU_Responder(event_t *ev)
 			return false;
 
 		// enter chat mode
-		if ((talkkey || teamkey) && netgame && !OLD_MUTE) // check for old chat mute, still let the players open the chat incase they want to scroll otherwise.
+		if ((ev->key == gamecontrol[GC_TALKKEY][0] || ev->key == gamecontrol[GC_TALKKEY][1])
+			&& netgame && !OLD_MUTE) // check for old chat mute, still let the players open the chat incase they want to scroll otherwise.
 		{
-			I_SetTextInputMode(true);
-			chat_on = true;
-			chat_on_first_event = false;
-			if (cv_chat_clearonexit.value)
-			{
-				w_chat[0] = 0;
-				c_selection = c_input = 0;
-			}
-			teamtalk = (teamkey ? G_GametypeHasTeams() : false);
-			chat_scrollmedown = true;
-			typelines = 1;
-			hu_tick = 0;
+			HU_OpenChat(false);
+			return true;
+		}
+		if ((ev->key == gamecontrol[GC_TEAMKEY][0] || ev->key == gamecontrol[GC_TEAMKEY][1])
+			&& netgame && !OLD_MUTE)
+		{
+			HU_OpenChat((teamkey ? G_GametypeHasTeams() : false));
 			return true;
 		}
 	}
@@ -1178,23 +1213,15 @@ boolean HU_Responder(event_t *ev)
 			if (!CHAT_MUTE)
 				HU_sendChatMessage();
 
-			I_SetTextInputMode(false);
-			chat_on = false;
-			c_selection = c_input = 0; // reset cursor entirely
-			chat_scrollmedown = true; // you hit enter, so you might wanna autoscroll to see what you just sent. :)
-			I_UpdateMouseGrab();
-			return true; // Probably eat this...?
+			HU_CloseChat(true);
 		}
-		else if (c == KEY_ESCAPE || ((talkkey || teamkey) && c >= KEY_MOUSE1)) // If it's not a keyboard key, then the chat button is used as a toggle.
+		else if (c == KEY_ESCAPE
+			|| c == KEY_REMOTEBACK
+			|| ((c == gamecontrol[GC_TALKKEY][0] || c == gamecontrol[GC_TALKKEY][1]
+			|| c == gamecontrol[GC_TEAMKEY][0] || c == gamecontrol[GC_TEAMKEY][1])
+			&& c >= KEY_MOUSE1)) // If it's not a keyboard key, then the chat button is used as a toggle.
 		{
-			I_SetTextInputMode(false);
-			chat_on = false;
-
-			if (cv_chat_clearonexit.value)
-				c_selection = c_input = 0; // reset cursor entirely
-
-			I_UpdateMouseGrab();
-			return true;
+			HU_CloseChat(false);
 		}
 
 		// CTRL modifiers!
@@ -1293,6 +1320,24 @@ boolean HU_Responder(event_t *ev)
 
 		// handler for arrow keys
 		switch(c)
+		// romoney5 TODO
+		/*
+#ifdef VIRTUAL_KEYBOARD
+		else if (!I_KeyboardOnScreen()
+			&& ((c >= FONTSTART && c <= FONTEND && hu_font.chars[c-FONTSTART])
+			|| c == ' ')) // Allow spaces, of course
+		{
+			// Touch screen input
+			if (CHAT_MUTE || strlen(w_chat) >= HU_MAXMSGLEN)
+				return true;
+
+			memmove(&w_chat[c_input + 1], &w_chat[c_input], strlen(w_chat) - c_input + 1);
+			w_chat[c_input] = c;
+			c_input++;
+		}
+#endif
+		else if (c == KEY_BACKSPACE)
+		*/
 		{
 			case KEY_PGUP:
 			case KEY_MOUSEWHEELUP:
@@ -1450,6 +1495,50 @@ boolean HU_Responder(event_t *ev)
 //                         HEADS UP DRAWING
 //======================================================================
 
+void HU_OpenChat(boolean allow_teamtalk)
+{
+	I_SetTextInputMode(true);
+
+	chat_on = true;
+	chat_on_first_event = false;
+	if (cv_chat_clearonexit.value)
+	{
+		w_chat[0] = 0;
+		c_selection = c_input = 0;
+	}
+	teamtalk = allow_teamtalk;
+	chat_scrollmedown = true;
+	typelines = 1;
+	hu_tick = 0;
+
+#ifdef VIRTUAL_KEYBOARD
+	if (!CHAT_MUTE)
+	{
+		I_ShowVirtualKeyboard(NULL, 0);
+		I_SetVirtualKeyboardCallback(HU_ChatHandleVirt);
+	}
+#endif
+}
+
+void HU_CloseChat(boolean scroll_me_down)
+{
+	I_SetTextInputMode(false);
+
+	chat_on = false;
+	c_selection = c_input = 0; // reset cursor entirely
+	if (scroll_me_down)
+	{
+		// you hit enter, so you might wanna autoscroll to see what you just sent. :)
+		chat_scrollmedown = scroll_me_down;
+	}
+
+	I_UpdateMouseGrab();
+
+#ifdef VIRTUAL_KEYBOARD
+	I_CloseScreenKeyboard();
+#endif
+}
+
 // 30/7/18: chaty is now the distance at which the lowest point of the chat will be drawn if that makes any sense.
 
 #define chatsnap (cv_chatsnapx.value|cv_chatsnapy.value)
@@ -1582,7 +1671,10 @@ static void HU_drawChatLog(INT32 offset)
 	}
 #endif
 
-	y = chaty - offset*charheight - (chat_scroll*charheight) - boxh*charheight - 12;
+	if (mobilechat)
+		y = chaty + offset*charheight - (chat_scroll*charheight);
+	else
+		y = chaty - offset*charheight - (chat_scroll*charheight) - boxh*charheight - 12;
 
 #ifdef NETSPLITSCREEN
 	if (splitscreen)
@@ -1682,6 +1774,16 @@ static void HU_DrawChat(void)
 	UINT16 cursorblink = hu_tick;
 	const char *ntalk = "Say: ", *ttalk = "Team: ";
 	const char *talk = ntalk;
+
+	// SRB2Android
+	if (mobilechat
+#ifdef VIRTUAL_KEYBOARD
+		|| I_KeyboardOnScreen()
+#endif
+	)
+		y -= charheight;
+	else
+		y -= (typelines*charheight);
 
 #ifdef NETSPLITSCREEN
 	if (splitscreen)
@@ -2047,6 +2149,25 @@ static void HU_DrawDemoInfo(void)
 //
 void HU_Drawer(void)
 {
+#ifdef TOUCHINPUTS
+	if (takescreenshot && !cv_touchscreenshots.value)
+		mobilechat = false;
+	else
+		mobilechat = touchscreenavailable && controlmethod == INPUTMETHOD_TOUCH;
+#endif
+
+	// 30/7/18: chaty is now the distance at which the lowest point of the chat will be drawn if that makes any sense.
+	if (mobilechat)
+	{
+		chaty = 64;
+		chatsnapflags = (V_SNAPTOTOP | V_SNAPTOLEFT);
+	}
+	else
+	{
+		chaty = 169;
+		chatsnapflags = (V_SNAPTOBOTTOM | V_SNAPTOLEFT);
+	}
+
 	// draw chat string plus cursor
 	if (chat_on)
 	{
@@ -2069,6 +2190,20 @@ void HU_Drawer(void)
 
 	if (demoplayback && hu_showscores)
 		HU_DrawDemoInfo();
+
+#ifdef TOUCHINPUTS
+	if (touchscreenavailable
+	&& (demoplayback && titledemo)
+	&& !CON_Ready()
+	&& !(maptol & TOL_NIGHTS))
+	{
+		INT32 endwait = TICRATE;
+		INT32 cardtime = ((INT32)lt_ticker - (lt_endtime - endwait));
+		INT32 tics = (INT32)leveltime - cardtime;
+		if (!G_IsTitleCardAvailable() || tics > 0)
+			APK_HU_DrawTapAnywhere((tic_t)tics-1, V_SNAPTOBOTTOM);
+	}
+#endif
 
 	if (!Playing()
 	 || gamestate == GS_INTERMISSION || gamestate == GS_CUTSCENE
@@ -2120,20 +2255,12 @@ void HU_Drawer(void)
 	if (modeattacking && pausedelay > 0 && !(pausebreakkey || cv_instantretry.value))
 	{
 		INT32 strength = ((pausedelay - 1 - NEWTICRATE/2)*10)/(NEWTICRATE/3);
-		INT32 y = hudinfo[HUD_LIVES].y - 13;
+		INT32 x = hudinfo[HUD_LIVES].x;
+		INT32 y = (android_data.demo_inputdrawn ? android_data.demo_inputdrawn : hudinfo[HUD_LIVES].y + 10);
+		INT32 f = hudinfo[HUD_LIVES].f;
 
-		if (players[consoleplayer].powers[pw_carry] == CR_NIGHTSMODE)
-			y -= 16;
-		else
-		{
-			if (players[consoleplayer].pflags & PF_AUTOBRAKE)
-				y -= 8;
-			if (players[consoleplayer].pflags & PF_ANALOGMODE)
-				y -= 8;
-		}
-
-		V_DrawThinString(hudinfo[HUD_LIVES].x-2, y,
-			hudinfo[HUD_LIVES].f|((leveltime & 4) ? V_SKYMAP : V_BLUEMAP),
+		V_DrawThinString(x-2, y,
+			f|((leveltime & 4) ? V_SKYMAP : V_BLUEMAP),
 			"HOLD TO RETRY...");
 
 		if (strength > 9)

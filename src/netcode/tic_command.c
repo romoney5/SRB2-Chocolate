@@ -29,6 +29,11 @@ static UINT8 spike_time;
 tic_t lowest_lag;
 tic_t simulated_lag;
 
+#ifdef TOUCHINPUTS
+#include "../ts_main.h"
+#include "../ts_draw.h"
+#endif
+
 tic_t firstticstosend; // Smallest netnode.tic
 tic_t tictoclear = 0; // Optimize D_ClearTiccmd
 ticcmd_t localcmds[MAXGENTLEMENDELAY];
@@ -502,6 +507,10 @@ void Local_Maketic(INT32 realtics)
 	CreateNewLocalCMD(false, realtics);
 	if (splitscreen || botingame)
 		CreateNewLocalCMD(true, realtics);
+#ifdef TOUCHINPUTS
+	TS_UpdateFingers(realtics);
+	TS_UpdateNavigation(realtics);
+#endif
 }
 
 // create missed tic

@@ -43,6 +43,13 @@ void M_StopMovie(void);
 INT32 M_GetMovieFrames(void);
 float M_GetMovieSize(void);
 
+#ifdef HAVE_GLES
+#define SCREENSHOT_USE_RGBA
+#define SCREENSHOT_BITS 4
+#else
+#define SCREENSHOT_BITS 3
+#endif
+
 INT32 M_MapNumber(char first, char second);
 
 boolean FIL_WriteFile(char const *name, const void *source, size_t length);

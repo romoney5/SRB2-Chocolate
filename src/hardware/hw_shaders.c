@@ -13,6 +13,12 @@
 
 #include "hw_glob.h"
 #include "hw_drv.h"
+#ifdef HAVE_GLES2
+	#include "shaders/shaders_gles2.h"
+#else
+	#error SHOULD BE GLES2
+	#include "shaders/shaders_gl2.h"
+#endif
 #include "hw_shaders.h"
 #include "../z_zone.h"
 
@@ -53,9 +59,40 @@ static struct {
 
 	// UI tinted wipe shader
 	{GLSL_DEFAULT_VERTEX_SHADER, GLSL_UI_TINTED_WIPE_FRAGMENT_SHADER},
+#ifdef HAVE_GLES2
+        // Default shader with alpha test
+    {GLSL_DEFAULT_VERTEX_SHADER, GLSL_DEFAULT_ALPHA_TEST},
+
+        // Floor shader with alpha test
+    {GLSL_DEFAULT_VERTEX_SHADER, GLSL_SOFTWARE_ALPHA_TEST},
+
+        // Wall shader with alpha test
+    {GLSL_DEFAULT_VERTEX_SHADER, GLSL_SOFTWARE_ALPHA_TEST},
+
+        // Sprite shader with alpha test
+    {GLSL_DEFAULT_VERTEX_SHADER, GLSL_SOFTWARE_ALPHA_TEST},
+
+        // Model shader with alpha test
+    {GLSL_DEFAULT_VERTEX_SHADER, GLSL_SOFTWARE_ALPHA_TEST},
+
+        // Model lighting shader with alpha test
+    {GLSL_MODEL_LIGHTING_VERTEX_SHADER, GLSL_MODEL_LIGHTING_ALPHA_TEST},
+
+        // Water shader with alpha test
+    {GLSL_DEFAULT_VERTEX_SHADER, GLSL_WATER_ALPHA_TEST},
+
+        // Fade mask shader
+    {GLSL_FADEMASK_VERTEX_SHADER, GLSL_FADEMASK_FRAGMENT_SHADER},
+
+        // Additive and subtractive fade mask shader
+    {GLSL_FADEMASK_VERTEX_SHADER, GLSL_FADEMASK_ADDITIVEANDSUBTRACTIVE_FRAGMENT_SHADER},
+#endif
 
 	{NULL, NULL},
 };
+
+#if 1
+// STAR NOTE: come back here right now stupid
 
 typedef struct
 {
@@ -73,9 +110,10 @@ typedef struct
 // the array has NUMSHADERTARGETS entries for base shaders and for custom shaders
 // the array could be expanded in the future to fit "dynamic" custom shaders that
 // aren't fixed to shader targets
-static shader_t gl_shaders[NUMSHADERTARGETS*2];
+//static shader_t gl_shaders[NUMSHADERTARGETS*2];
 
 static shadertarget_t gl_shadertargets[NUMSHADERTARGETS];
+#endif
 
 #define WHITESPACE_CHARS " \t"
 
@@ -101,7 +139,6 @@ boolean HWR_InitShaders(void)
 		gl_shadertargets[i].base_shader = i;
 		gl_shadertargets[i].custom_shader = -1;
 	}
-
 	HWR_CompileShaders();
 
 	return true;
@@ -441,6 +478,17 @@ customshaderxlat_t shaderxlat[] =
 	{"PalettePostprocess", SHADER_PALETTE_POSTPROCESS},
 	{"UIColormapFade", SHADER_UI_COLORMAP_FADE},
 	{"UITintedWipe", SHADER_UI_TINTED_WIPE},
+#ifdef HAVE_GLES2
+    {"AlphaTest", SHADER_ALPHA_TEST},
+    {"FlatAlphaTest", SHADER_FLOOR_ALPHA_TEST},
+    {"WallTextureAlphaTest", SHADER_WALL_ALPHA_TEST},
+    {"SpriteAlphaTest", SHADER_SPRITE_ALPHA_TEST},
+    {"ModelAlphaTest", SHADER_MODEL_ALPHA_TEST},
+    {"ModelLightingAlphaTest", SHADER_MODEL_LIGHTING_ALPHA_TEST},
+    {"WaterRippleAlphaTest", SHADER_WATER_ALPHA_TEST},
+    {"FadeMask", SHADER_FADEMASK},
+    {"FadeMaskTinted", SHADER_FADEMASK_ADDITIVEANDSUBTRACTIVE},
+#endif
 	{NULL, 0},
 };
 
@@ -460,6 +508,7 @@ static const char version_directives[][14] = {
 	"#version 130\n",
 	"#version 120\n",
 	"#version 110\n",
+	"#version 100\n",
 };
 
 static boolean HWR_VersionDirectiveExists(const char* source)

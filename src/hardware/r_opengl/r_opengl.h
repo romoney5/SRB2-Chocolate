@@ -27,7 +27,10 @@
 #pragma warning(disable : 4214 4244)
 #endif
 
+#ifndef HAVE_GLES2
+#error HAVE_GLES2 not set for some weird reason
 #include "SDL_opengl.h" //Alam_GBC: Simple, yes?
+#endif
 
 #ifdef _MSC_VER
 #pragma warning(default : 4214 4244)
@@ -35,6 +38,7 @@
 
 #else
 #include <GL/gl.h>
+#include <GL/glu.h>
 
 #ifdef STATIC_OPENGL // Because of the 1.3 functions, you'll need GLext to compile it if static
 #define GL_GLEXT_PROTOTYPES
@@ -46,6 +50,8 @@
 #include "../../doomdef.h"
 #include "../hw_drv.h"
 #include "../../z_zone.h"
+
+#include "../r_glcommon/r_glcommon.h"
 
 // ==========================================================================
 //                                                                DEFINITIONS
@@ -66,27 +72,9 @@
 //#undef DEBUG_TO_FILE
 //#endif
 
-#ifdef DEBUG_TO_FILE
-extern FILE             *gllogstream;
-#endif
-
 // ==========================================================================
 //                                                                     PROTOS
 // ==========================================================================
-
-boolean LoadGL(void);
-void *GetGLFunc(const char *proc);
-boolean SetupGLfunc(void);
-void SetupGLFunc4(void);
-void Flush(void);
-INT32 isExtAvailable(const char *extension, const GLubyte *start);
-void SetModelView(GLint w, GLint h);
-void SetStates(void);
-
-#ifndef GL_EXT_texture_filter_anisotropic
-#define GL_TEXTURE_MAX_ANISOTROPY_EXT     0x84FE
-#define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
-#endif
 
 #ifdef USE_WGL_SWAP
 typedef BOOL (APIENTRY *PFNWGLEXTSWAPCONTROLPROC) (int);
@@ -94,49 +82,5 @@ typedef int (APIENTRY *PFNWGLEXTGETSWAPINTERVALPROC) (void);
 extern PFNWGLEXTSWAPCONTROLPROC wglSwapIntervalEXT;
 extern PFNWGLEXTGETSWAPINTERVALPROC wglGetSwapIntervalEXT;
 #endif
-
-#ifdef STATIC_OPENGL
-#define pglClear glClear
-#define pglGetIntegerv glGetIntegerv
-#define pglGetString glGetString
-#else
-/* 1.0 Miscellaneous functions */
-typedef void (APIENTRY * PFNglClear) (GLbitfield mask);
-extern PFNglClear pglClear;
-typedef void (APIENTRY * PFNglGetIntegerv) (GLenum pname, GLint *params);
-extern PFNglGetIntegerv pglGetIntegerv;
-typedef const GLubyte* (APIENTRY  * PFNglGetString) (GLenum name);
-extern PFNglGetString pglGetString;
-#if 0
-typedef void (APIENTRY * PFNglEnableClientState) (GLenum cap); // redefined in r_opengl.c
-static PFNglEnableClientState pglEnableClientState;
-#endif
-#endif
-
-// ==========================================================================
-//                                                                     GLOBAL
-// ==========================================================================
-
-extern const GLubyte	*gl_version;
-extern const GLubyte	*gl_renderer;
-extern const GLubyte	*gl_extensions;
-
-extern RGBA_t			myPaletteData[];
-extern GLint			screen_width;
-extern GLint			screen_height;
-extern GLbyte			screen_depth;
-extern GLint			maximumAnisotropy;
-extern boolean 			supportMipMap;
-
-/**	\brief OpenGL flags for video driver
-*/
-extern INT32            oglflags;
-extern GLint            textureformatGL;
-
-typedef enum
-{
-	GLF_NOZBUFREAD = 0x01,
-	GLF_NOTEXENV   = 0x02,
-} oglflags_t;
 
 #endif

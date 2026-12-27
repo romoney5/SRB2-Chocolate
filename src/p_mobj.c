@@ -38,6 +38,9 @@
 #include "m_cond.h"
 #include "netcode/net_command.h"
 
+// Android
+#include "android/apk_main.h"
+
 static CV_PossibleValue_t CV_BobSpeed[] = {{0, "MIN"}, {4*FRACUNIT, "MAX"}, {0, NULL}};
 consvar_t cv_movebob = CVAR_INIT ("movebob", "1.0", CV_FLOAT|CV_SAVE, CV_BobSpeed, NULL);
 
@@ -10144,6 +10147,12 @@ void P_MobjThinker(mobj_t *mobj)
 
 	if (mobj->flags & MF_NOTHINK)
 		return;
+
+	if (APK_P_ReduceMobjThinking(mobj))
+	{
+		// Android: Helps increase performance!
+		return;
+	}
 
 	if ((mobj->flags & MF_BOSS) && mobj->spawnpoint && (bossdisabled & (1<<mobj->spawnpoint->args[0])))
 		return;

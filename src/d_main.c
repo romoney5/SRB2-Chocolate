@@ -104,6 +104,13 @@
 
 #include "lua_profile.h"
 
+// Android
+#ifdef TOUCHINPUTS
+#include "ts_custom.h"
+#include "ts_draw.h"
+#endif
+#include "android/apk_main.h"
+
 // Version numbers for netplay :upside_down_face:
 int    VERSION;
 int SUBVERSION;
@@ -114,6 +121,15 @@ UINT8 window_notinfocus = false;
 static addfilelist_t startupwadfiles;
 static addfilelist_t startuppwads;
 
+#if defined(__ANDROID__) && defined(UNPACK_FILES) && defined(HAVE_WHANDLE) && defined(HAVE_SDL)
+#define ANDROID_FILE_UNPACK
+#endif
+
+static fhandletype_t startuphandletype = FILEHANDLE_STANDARD;
+
+//
+// DEMO LOOP
+//
 boolean devparm = false; // started game with -devparm
 
 boolean singletics = false; // timedemo
@@ -142,8 +158,11 @@ INT32 debugload = 0;
 UINT16 numskincolors;
 menucolor_t *menucolorhead, *menucolortail;
 
-char savegamename[256];
-char liveeventbackup[256];
+char savegamename[2][SAVEGAMENAMELEN];
+char liveeventbackup[2][SAVEGAMENAMELEN];
+
+char *cursavegamename = savegamename[0];
+char *curliveeventbackup = liveeventbackup[0];
 
 char srb2home[256] = ".";
 char srb2path[256] = ".";
@@ -309,7 +328,7 @@ static void D_Display(void)
 	static boolean wipe = false;
 	INT32 wipedefindex = 0;
 
-	if (dedicated)
+	if (I_AppOnBackground() || dedicated)
 		return;
 
 	if (nodrawers)
@@ -337,6 +356,15 @@ static void D_Display(void)
 	if (vid.recalc)
 		SCR_Recalc(); // NOTE! setsizeneeded is set by SCR_Recalc()
 
+#ifdef HWRENDER
+	// Display the last renderer switching error, if there was any
+	if (android_data.renderer_switcherror == render_opengl)
+		VID_DisplayGLError();
+
+	// Clear the last renderer switching error
+	android_data.renderer_switcherror = 0;
+#endif
+
 	// View morph
 	if (rendermode == render_soft && !splitscreen)
 		R_CheckViewMorph();
@@ -350,10 +378,6 @@ static void D_Display(void)
 	}
 
 	Banpyura_Shader_UpdateInterpUniforms();
-
-	// draw buffered stuff to screen
-	// Used only by linux GGI version
-	I_UpdateNoBlit();
 
 	// save the current screen if about to wipe
 	wipe = (gamestate != wipegamestate);
@@ -389,7 +413,7 @@ static void D_Display(void)
 				else if (F_TryColormapFade(31))
 					wipetypepost = -1; // Don't run the fade below this one
 				F_WipeEndScreen();
-				F_RunWipe(wipetypepre, gamestate != GS_TIMEATTACK && gamestate != GS_TITLESCREEN);
+				F_RunWipe(wipetypepre, !(gamestate == GS_TIMEATTACK || gamestate == GS_TITLESCREEN));
 			}
 
 			F_WipeStartScreen();
@@ -399,6 +423,10 @@ static void D_Display(void)
 	}
 	else
 		wipetypepre = -1;
+
+#ifdef TOUCHINPUTS
+	TS_UpdateControls();
+#endif
 
 	// do buffered drawing
 	switch (gamestate)
@@ -417,6 +445,9 @@ static void D_Display(void)
 
 		case GS_INTERMISSION:
 			Y_IntermissionDrawer();
+#ifdef TOUCHINPUTS
+			TS_DrawControlsNotInGame();
+#endif
 			HU_Drawer();
 			break;
 
@@ -510,6 +541,9 @@ static void D_Display(void)
 						R_RenderPlayerView(&players[displayplayer]);
 				}
 
+				if (I_AppOnBackground())
+					return;
+
 				// render the second screen
 				if (splitscreen && players[secondarydisplayplayer].mo)
 				{
@@ -529,6 +563,9 @@ static void D_Display(void)
 
 					viewwindowy = 0;
 				}
+
+				if (I_AppOnBackground())
+					return;
 
 				// Image postprocessing effect
 				if (rendermode == render_soft)
@@ -642,7 +679,7 @@ static void D_Display(void)
 				wipestyleflags &= ~WSF_FADEOUT;
 			}
 
-			F_RunWipe(wipetypepost, gamestate != GS_TIMEATTACK && gamestate != GS_TITLESCREEN);
+			F_RunWipe(wipetypepost, !(gamestate == GS_TIMEATTACK || gamestate == GS_TITLESCREEN));
 		}
 
 		// reset counters so timedemo doesn't count the wipe duration
@@ -715,6 +752,10 @@ static tic_t oldentertics = 0;
 
 void D_SRB2Loop(void)
 {
+#if defined(__ANDROID__)
+	boolean firstframe = false;
+#endif
+
 	if (dedicated)
 		server = true;
 
@@ -725,7 +766,13 @@ void D_SRB2Loop(void)
 	I_DoStartupMouse();
 #endif
 
+#ifdef TOUCHINPUTS
+	CONS_Printf("I_InitTouchScreen()...\n");
+	I_InitTouchScreen();
+#endif
+
 	I_UpdateTime(cv_timescale.value);
+
 	oldentertics = I_GetTime();
 
 	// end of loading screen: CONS_Printf() will no more call FinishUpdate()
@@ -735,6 +782,12 @@ void D_SRB2Loop(void)
 	// make sure to do a d_display to init mode _before_ load a level
 	SCR_SetMode(); // change video mode
 	SCR_Recalc();
+
+#ifdef TOUCHINPUTS
+	if (usertouchcontrols == NULL)
+		TS_DefaultControlLayout(true);
+	TS_UpdateControls();
+#endif
 
 	chosenrendermode = render_none;
 
@@ -769,7 +822,7 @@ void D_SRB2Loop(void)
 	*/
 	/* Smells like a hack... Don't fade Sonic's ass into the title screen. */
 
-	if (gamestate != GS_TITLESCREEN)
+	if (!I_AppOnBackground() && gamestate != GS_TITLESCREEN)
 	{
 		lumpnum_t gstartuplumpnum = W_CheckNumForPatchName("STARTUP");
 		if (gstartuplumpnum == LUMPERROR)
@@ -867,6 +920,10 @@ static void D_RunFrame(void)
 			if (realtics > 8)
 				realtics = 1;
 
+#ifdef TOUCHINPUTS
+			TS_UpdateControls();
+#endif
+
 			// process tics (but maybe not if realtic == 0)
 			TryRunTics(realtics);
 
@@ -950,6 +1007,15 @@ static void D_RunFrame(void)
 
 		LUA_Step();
 		LUA_HTTPProcessCallbacks();
+
+#if defined(__ANDROID__)
+		if (!firstframe)
+		{
+			COM_ImmedExecute("cls;version"); // hack to start on a nice clear console screen.
+			CON_ClearHUD();
+			firstframe = true;
+		}
+#endif
 
 		// Fully completed frame made.
 		finishprecise = I_GetPreciseTime();
@@ -1044,6 +1110,10 @@ void D_StartTitle(void)
 	// empty maptol so mario/etc sounds don't play in sound test when they shouldn't
 	maptol = 0;
 
+	// reset savegame names
+	cursavegamename = savegamename[0];
+	curliveeventbackup = liveeventbackup[0];
+
 	gameaction = ga_nothing;
 	displayplayer = consoleplayer = 0;
 	G_SetGametype(GT_COOP);
@@ -1053,6 +1123,10 @@ void D_StartTitle(void)
 	F_StartTitleScreen();
 
 	currentMenu = &MainDef; // reset the current menu ID
+
+#ifdef TOUCHINPUTS
+	TS_PositionNavigation();
+#endif
 
 	// Reset the palette
 	if (rendermode != render_none)
@@ -1066,7 +1140,12 @@ void D_StartTitle(void)
 		CV_SetValue(&cv_alwaysfreelook, tutorialfreelook);
 		CV_SetValue(&cv_mousemove, tutorialmousemove);
 		CV_SetValue(&cv_analog[0], tutorialanalog);
-		M_StartMessage("Do you want to \x82save the recommended \x82movement controls?\x80\n\nPress 'Y' or 'Enter' to confirm\nPress 'N' or any key to keep \nyour current controls",
+		M_StartMessage("Do you want to \x82save the recommended \x82movement controls?\x80\n\n"
+#ifdef TOUCHINPUTS
+			"Tap 'Confirm' to save\nTap 'Back' to keep \nyour current controls",
+#else
+			"Press 'Y' or 'Enter' to confirm\nPress 'N' or any key to keep \nyour current controls",
+#endif
 			M_TutorialSaveControlResponse, MM_YESNO);
 	}
 	tutorialmode = false;
@@ -1076,17 +1155,20 @@ void D_StartTitle(void)
 	if (list->files == NULL) \
 	{ \
 		list->files = calloc(2, sizeof(list->files)); \
+		list->hashes = calloc(2, sizeof(list->hashes)); \
 		list->numfiles = 1; \
 	} \
 	else \
 	{ \
 		index = list->numfiles; \
-		list->files = realloc(list->files, sizeof(list->files) * ((++list->numfiles) + 1)); \
-		if (list->files == NULL) \
+		list->numfiles++; \
+		list->files = realloc(list->files, sizeof(list->files) * list->numfiles); \
+		list->hashes = realloc(list->hashes, sizeof(list->hashes) * list->numfiles); \
+		if (list->files == NULL || list->hashes == NULL) \
 			I_Error("%s: No more free memory to add file %s", __FUNCTION__, file); \
 	}
 
-static void D_AddFile(addfilelist_t *list, const char *file)
+static void D_AddFile(addfilelist_t *list, const char *file, const char *hash)
 {
 	char *newfile;
 	size_t index = 0;
@@ -1099,6 +1181,7 @@ static void D_AddFile(addfilelist_t *list, const char *file)
 
 	strcpy(newfile, file);
 	list->files[index] = newfile;
+	list->hashes[index] = hash;
 }
 
 static void D_AddFolder(addfilelist_t *list, const char *file)
@@ -1116,6 +1199,7 @@ static void D_AddFolder(addfilelist_t *list, const char *file)
 	strcat(newfile, PATHSEP);
 
 	list->files[index] = newfile;
+	list->hashes[index] = NULL;
 }
 
 #undef REALLOC_FILE_LIST
@@ -1130,12 +1214,16 @@ static inline void D_CleanFile(addfilelist_t *list)
 			free(list->files[pnumwadfiles]);
 
 		free(list->files);
+		free(list->hashes);
+
 		list->files = NULL;
+		list->hashes = NULL;
 	}
 
 	list->numfiles = 0;
 }
 
+#if !defined(__ANDROID__)
 ///\brief Checks if a netgame URL is being handled, and changes working directory to the EXE's if so.
 ///       Done because browsers (at least, Firefox on Windows) launch the game from the browser's directory, which causes problems.
 static void ChangeDirForUrlHandler(void)
@@ -1169,25 +1257,36 @@ static void ChangeDirForUrlHandler(void)
 #endif
 	}
 }
+#endif
 
 // ==========================================================================
 // Identify the SRB2 version, and IWAD file to use.
 // ==========================================================================
 
+#define FILEPATH(fname) va(pandf,srb2waddir,fname)
+
 static void IdentifyVersion(void)
 {
-	char *srb2wad;
+	const char *basepk3 = "srb2.pk3";
 	const char *srb2waddir = NULL;
+
+#if defined(__ANDROID__)
+	fhandletype_t handletype = FILEHANDLE_SDL;
+#else
+	char *srb2wad;
+	fhandletype_t handletype = FILEHANDLE_STANDARD;
+#endif
 
 #if defined (__unix__) || defined (UNIXCOMMON) || defined (HAVE_SDL)
 	// change to the directory where 'srb2.pk3' is found
 	srb2waddir = I_LocateWad();
 #endif
 
+#if !defined(__ANDROID__)
 	// get the current directory (possible problem on NT with "." as current dir)
 	if (srb2waddir)
 	{
-		strlcpy(srb2path,srb2waddir,sizeof (srb2path));
+		strlcpy(srb2path, srb2waddir,sizeof (srb2path));
 	}
 	else
 	{
@@ -1198,54 +1297,66 @@ static void IdentifyVersion(void)
 			srb2waddir = ".";
 		}
 	}
+#endif
 
 #if defined (macintosh) && !defined (HAVE_SDL)
 	// cwd is always "/" when app is dbl-clicked
 	if (!stricmp(srb2waddir, "/"))
 		srb2waddir = I_GetWadDir();
 #endif
-	// Commercial.
-	srb2wad = malloc(strlen(srb2waddir)+1+8+1);
-	if (srb2wad == NULL)
-		I_Error("No more free memory to look in %s", srb2waddir);
-	else
-		sprintf(srb2wad, pandf, srb2waddir, "srb2.pk3");
 
+#if defined(__ANDROID__)
+	// Simplified
+	D_AddFile(&startupwadfiles, FILEPATH(basepk3), ASSET_HASH_SRB2_PK3);
+#else
 	// will be overwritten in case of -cdrom or unix/win home
 	snprintf(configfile, sizeof configfile, "%s" PATHSEP CONFIGFILENAME, srb2waddir);
 	configfile[sizeof configfile - 1] = '\0';
 
+	// Commercial.
+	srb2wad = malloc(strlen(srb2waddir)+1+strlen(basepk3)+1);
+	if (srb2wad == NULL)
+		I_Error("No more free memory to look in %s", srb2waddir);
+	else
+		sprintf(srb2wad, pandf, srb2waddir, basepk3);
+
 	// Load the IWAD
 	if (srb2wad != NULL && FIL_ReadFileOK(srb2wad))
-		D_AddFile(&startupwadfiles, srb2wad);
+		D_AddFile(&startupwadfiles, srb2wad, ASSET_HASH_SRB2_PK3);
 	else
-		I_Error("srb2.pk3 not found! Expected in %s, ss file: %s\n", srb2waddir, srb2wad);
+		I_Error("%s not found! Expected in %s, ss file: %s\n", basepk3, srb2waddir, srb2wad);
 
 	if (srb2wad)
 		free(srb2wad);
+#endif
 
 	// if you change the ordering of this or add/remove a file, be sure to update the md5
 	// checking in D_SRB2Main
 
 	// Add the maps
-	D_AddFile(&startupwadfiles, va(pandf,srb2waddir, "zones.pk3"));
+	D_AddFile(&startupwadfiles, FILEPATH("zones.pk3"), ASSET_HASH_ZONES_PK3);
 
-	// Add the characters
-	D_AddFile(&startupwadfiles, va(pandf,srb2waddir, "characters.pk3"));
+	// Add the players
+	D_AddFile(&startupwadfiles, FILEPATH("characters.pk3"), ASSET_HASH_CHARACTERS_PK3);
 
 #ifdef USE_PATCH_DTA
 	// Add our crappy patches to fix our bugs
-	D_AddFile(&startupwadfiles, va(pandf,srb2waddir, "patch.pk3"));
+	D_AddFile(&startupwadfiles, FILEPATH("patch.pk3"), ASSET_HASH_PATCH_PK3);
+#endif
+
+#ifdef USE_ANDROID_PK3
+	// Android assets
+	D_AddFile(&startupwadfiles, ANDROID_PK3_FILENAME, ASSET_HASH_ANDROID_PK3);
 #endif
 
 #if !defined (HAVE_SDL) || defined (HAVE_MIXER)
 	{
 #define MUSICTEST(str) \
 		{\
-			const char *musicpath = va(pandf,srb2waddir,str);\
-			int ms = W_VerifyNMUSlumps(musicpath, false); \
+			const char *musicpath = FILEPATH(str);\
+			int ms = W_VerifyNMUSlumps(musicpath, handletype, false); \
 			if (ms == 1) \
-				D_AddFile(&startupwadfiles, musicpath); \
+				D_AddFile(&startupwadfiles, musicpath, NULL); \
 			else if (ms == 0) \
 				I_Error("File "str" has been modified with non-music/sound lumps"); \
 		}
@@ -1255,6 +1366,8 @@ static void IdentifyVersion(void)
 	}
 #endif
 }
+
+#undef FILEPATH
 
 static void
 D_ConvertVersionNumbers (void)
@@ -1330,29 +1443,10 @@ void D_SRB2Main(void)
 	// Test Dehacked lists
 	DEH_TableCheck();
 
+#if !defined(__ANDROID__)
 	// Netgame URL special case: change working dir to EXE folder.
 	ChangeDirForUrlHandler();
-
-	// identify the main IWAD file to use
-	IdentifyVersion();
-
-#if !defined(NOTERMIOS)
-	setbuf(stdout, NULL); // non-buffered output
 #endif
-
-#if 0 //defined (_DEBUG)
-	devparm = M_CheckParm("-nodebug") == 0;
-#else
-	devparm = M_CheckParm("-debug") != 0;
-#endif
-
-	// for dedicated server
-#if !defined (_WINDOWS) && !defined (DEDICATED) //already check in win_main.c
-	dedicated = M_CheckParm("-dedicated") != 0;
-#endif
-
-	if (devparm)
-		CONS_Printf(M_GetText("Development mode ON.\n"));
 
 	// default savegame
 	strcpy(savegamename, SAVEGAMENAME"%u.ssg");
@@ -1412,6 +1506,27 @@ void D_SRB2Main(void)
 		bnpconfigfile[sizeof bnpconfigfile - 1] = '\0';
 	}
 
+	// identify the main IWAD file to use
+	IdentifyVersion();
+
+#if !defined(NOTERMIOS)
+	setbuf(stdout, NULL); // non-buffered output
+#endif
+
+#if 0 //defined (_DEBUG)
+	devparm = M_CheckParm("-nodebug") == 0;
+#else
+	devparm = M_CheckParm("-debug") != 0;
+#endif
+
+	// for dedicated server
+#if !defined (_WINDOWS) && !defined (DEDICATED) //already check in win_main.c
+	dedicated = M_CheckParm("-dedicated") != 0;
+#endif
+
+	if (devparm)
+		CONS_Printf(M_GetText("Development mode ON.\n"));
+
 	// make sure workdir exists
 	I_mkdir(srb2home, 0755);
 
@@ -1465,7 +1580,7 @@ void D_SRB2Main(void)
 			else if (myargv[i][0] == '-' || myargv[i][0] == '+')
 				addontype = 0;
 			else if (addontype == 1)
-				D_AddFile(&startuppwads, myargv[i]);
+				D_AddFile(&startuppwads, myargv[i], NULL);
 			else if (addontype == 2)
 				D_AddFolder(&startuppwads, myargv[i]);
 		}
@@ -1495,28 +1610,35 @@ void D_SRB2Main(void)
 	// Make backups of some SOCcable tables.
 	P_BackupTables();
 
+#ifdef SPLASH_SCREEN
+	// Android: Show a neat little splash screen!
+	APK_I_ShowSplashScreen();
+#endif
+
 	mainwads = 3; // doesn't include music.pk3
 #ifdef USE_PATCH_DTA
 	mainwads++;
 #endif
+#ifdef USE_ANDROID_PK3
+	mainwads++;
+#endif
+
+#ifdef ANDROID_FILE_UNPACK
+	CONS_Printf("W_UnpackMultipleFiles(): Unpacking IWAD and main PWADs.\n");
+	W_UnpackMultipleFiles(&startupwadfiles);
+	// The main files added at startup are handled by SDL_RWops
+	// and can be loaded from the inside the APK.
+	startuphandletype = FILEHANDLE_SDL;
+#endif
 
 	// load wad, including the main wad file
 	CONS_Printf("W_InitMultipleFiles(): Adding IWAD and main PWADs.\n");
-	W_InitMultipleFiles(&startupwadfiles);
+	W_InitMultipleFiles(&startupwadfiles, startuphandletype);
 	D_CleanFile(&startupwadfiles);
 
-#ifndef DEVELOP // md5s last updated 22/02/20 (ddmmyy)
-
-	// Check MD5s of autoloaded files
-	W_VerifyFileMD5(0, ASSET_HASH_SRB2_PK3); // srb2.pk3
-	W_VerifyFileMD5(1, ASSET_HASH_ZONES_PK3); // zones.pk3
-	W_VerifyFileMD5(2, ASSET_HASH_CHARACTERS_PK3); // characters.pk3
-#ifdef USE_PATCH_DTA
-	W_VerifyFileMD5(3, ASSET_HASH_PATCH_PK3); // patch.pk3
+#ifdef UNPACK_FILES
+	UnpackFile_ProgressClear();
 #endif
-	// don't check music.pk3 because people like to modify it, and it doesn't matter if they do
-	// ...except it does if they slip maps in there, and that's what W_VerifyNMUSlumps is for.
-#endif //ifndef DEVELOP
 
 	cht_Init();
 
@@ -1542,6 +1664,11 @@ void D_SRB2Main(void)
 
 	D_RegisterServerCommands();
 	D_RegisterClientCommands(); // be sure that this is called before D_CheckNetGame
+
+	// Initialize joysticks
+	I_InitJoystick();
+	I_InitJoystick2();
+
 	R_RegisterEngineStuff();
 	S_RegisterSoundStuff();
 
@@ -1552,7 +1679,7 @@ void D_SRB2Main(void)
 	if (startuppwads.numfiles)
 	{
 		CONS_Printf("W_InitMultipleFiles(): Adding extra PWADs.\n");
-		W_InitMultipleFiles(&startuppwads);
+		W_InitMultipleFiles(&startuppwads, FILEHANDLE_STANDARD);
 		D_CleanFile(&startuppwads);
 	}
 
@@ -1573,6 +1700,11 @@ void D_SRB2Main(void)
 
 	G_LoadGameData(clientGamedata);
 	M_CopyGameData(serverGamedata, clientGamedata);
+
+#ifdef TOUCHINPUTS
+	TS_InitLayouts();
+	TS_LoadUserLayouts(); // will call TS_LoadLayouts
+#endif
 
 	allow_fullscreen = true;
 
@@ -1667,6 +1799,11 @@ void D_SRB2Main(void)
 		GetMODVersion_Console();
 #endif
 	}
+
+#ifdef SPLASH_SCREEN
+	// Android: Hide our Splash Screen now!
+	APK_I_HideSplashScreen();
+#endif
 
 	// init all NETWORK
 	CONS_Printf("D_CheckNetGame(): Checking network game status.\n");
@@ -1836,13 +1973,14 @@ const char *D_Home(void)
 {
 	const char *userhome = NULL;
 
-#ifdef ANDROID
-	return "/data/data/org.srb2/";
-#endif
-
 	if (M_CheckParm("-home") && M_IsNextParm())
 		userhome = M_GetNextParm();
 	else
+#if defined(__ANDROID__)
+	if (I_SharedStorageLocation())
+		userhome = I_SharedStorageLocation();
+	else
+#endif
 	{
 #if !(defined (__unix__) || defined (__APPLE__) || defined (UNIXCOMMON))
 		if (FIL_FileOK(CONFIGFILENAME))
@@ -1879,6 +2017,85 @@ const char *D_Home(void)
 	else return NULL;
 }
 
+// default savegame
+void D_DefaultSaveGameName(const char *name)
+{
+	strlcpy(savegamename[0], name, sizeof(savegamename[0]));
+#ifdef USE_SAVEGAME_PATHS
+	strlcpy(savegamename[1], name, sizeof(savegamename[1]));
+#endif
+}
+
+void D_DefaultLiveEventName(const char *name)
+{
+	strlcpy(liveeventbackup[0], name, sizeof(liveeventbackup[0]));
+#ifdef USE_SAVEGAME_PATHS
+	strlcpy(liveeventbackup[1], name, sizeof(liveeventbackup[1]));
+#endif
+}
+
+void D_MakeSaveGamePaths(const char *home)
+{
+	// can't use snprintf since there is %u in savegamename
+	strcatbf(savegamename[0], home, PATHSEP);
+	strcatbf(liveeventbackup[0], home, PATHSEP);
+
+#ifdef USE_SAVEGAME_PATHS
+	strcatbf(savegamename[1], srb2path, PATHSEP);
+	strcatbf(liveeventbackup[1], srb2path, PATHSEP);
+#endif
+}
+
+#if defined(__ANDROID__)
+static void FindUsableStorageLocation(char *dest, size_t destsize, char *path, const char **homelist, char *defpath)
+{
+	INT32 i;
+
+	for (i = 0; homelist[i]; i++)
+	{
+		snprintf(dest, destsize, "%s" PATHSEP "%s", homelist[i], path);
+		if (FIL_ReadFileOK(dest))
+			return;
+	}
+
+	snprintf(dest, destsize, "%s" PATHSEP "%s", defpath, path);
+}
+
+static void D_AndroidSetupHome(const char *userhome)
+{
+	const char *homelist[3] = { NULL, NULL, NULL };
+	INT32 next = 0;
+
+	strlcpy(srb2home, userhome, sizeof(srb2home));
+
+#define ListAdd(path) \
+	homelist[next] = path; \
+	if (homelist[next]) \
+		next++;
+
+	ListAdd(srb2home);
+	ListAdd(I_AppStorageLocation());
+
+#define SetupLocation(loc, path) FindUsableStorageLocation(loc, sizeof(loc), path, homelist, srb2home)
+
+	SetupLocation(downloaddir, "DOWNLOAD");
+
+	if (dedicated)
+		SetupLocation(configfile, "d"CONFIGFILENAME);
+	else
+		SetupLocation(configfile, CONFIGFILENAME);
+
+#ifdef TOUCHINPUTS
+	SetupLocation(touchlayoutfolder, "touchlayouts");
+#endif
+
+	SetupLocation(luafiledir, "luafiles");
+
+#undef SetupLocation
+#undef ListAdd
+}
+#endif
+
 static boolean check_top_dir(const char **path, const char *top)
 {
 	// empty string does NOT match
@@ -1912,12 +2129,13 @@ static int cmp_strlen_desc(const void *A, const void *B)
 	return ((int)Bs - (int)As);
 }
 
+
 boolean D_IsPathAllowed(const char *path)
 {
-	char *paths[] = {
+	const char *paths[] = {
 		srb2home,
 		srb2path,
-		cv_addons_folder.zstring
+		cv_addons_folder.string
 	};
 
 	const size_t n_paths = sizeof paths / sizeof *paths;

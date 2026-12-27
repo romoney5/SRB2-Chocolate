@@ -36,6 +36,10 @@
 #define _MATH_DEFINES_DEFINED
 #include "SDL.h"
 
+#if defined(__ANDROID__)
+#include <jni_android.h>
+#endif
+
 #ifdef _MSC_VER
 #include <windows.h>
 #pragma warning(default : 4214 4244)
@@ -75,6 +79,7 @@
 #include "../st_stuff.h"
 #include "../hu_stuff.h"
 #include "../g_game.h"
+#include "../g_input.h"
 #include "../i_video.h"
 #include "../console.h"
 #include "../command.h"
@@ -82,6 +87,7 @@
 #include "../lua_script.h"
 #include "../lua_libs.h"
 #include "../lua_hook.h"
+#include "../netcode/d_netcmd.h"
 
 #include "sdlmain.h"
 
@@ -89,8 +95,50 @@
 #ifdef HWRENDER
 #include "../hardware/hw_main.h"
 #include "../hardware/hw_drv.h"
+#include "../hardware/r_glcommon/r_glcommon.h"
+// For dynamic referencing of HW rendering functions
 #include "hwsym_sdl.h"
+#if defined(HAVE_GLES) || defined(HAVE_GLES2)
+#include "ogl_es_sdl.h"
+#else
 #include "ogl_sdl.h"
+#endif
+#endif
+
+// Android
+#include "../android/apk_main.h"
+#include "../android/apk_nativescreenres.h"
+#ifdef TOUCHINPUTS
+#include "../ts_main.h"
+#include "../ts_draw.h"
+#endif
+#include "../m_misc.h" // takescreenshot
+
+#if defined(SPLASH_SCREEN) && defined(HAVE_PNG)
+	#ifndef _LARGEFILE64_SOURCE
+	#define _LARGEFILE64_SOURCE
+	#endif
+
+	#ifndef _LFS64_LARGEFILE
+	#define _LFS64_LARGEFILE
+	#endif
+
+	#ifndef _FILE_OFFSET_BITS
+	#define _FILE_OFFSET_BITS 0
+	#endif
+
+	#include "png.h"
+
+	#ifdef PNG_READ_SUPPORTED
+		#define SPLASH_SCREEN_SUPPORTED
+
+		#if defined(__ANDROID__)
+			#include "SDL_rwops.h"
+		#endif
+
+		struct SDLSplashScreen splashScreen;
+		static void SplashScreen_FreeImage(void);
+	#endif
 #endif
 
 rendermode_t rendermode = render_soft;
@@ -103,6 +151,15 @@ consvar_t cv_vidwait = CVAR_INIT ("vid_wait", "On", CV_SAVE | CV_CALL, CV_OnOff,
 static consvar_t cv_stretch = CVAR_INIT ("stretch", "Off", CV_SAVE|CV_NOSHOWHELP, CV_OnOff, NULL);
 static consvar_t cv_alwaysgrabmouse = CVAR_INIT ("alwaysgrabmouse", "Off", CV_SAVE, CV_OnOff, NULL);
 
+#ifdef DITHER
+static void Impl_SetDither(void);
+static consvar_t cv_dither = CVAR_INIT ("dither", "Off", CV_SAVE|CV_CALL|CV_NOINIT, CV_OnOff, Impl_SetDither);
+#endif
+
+#if defined(__ANDROID__)
+static void Impl_SetColorBufferDepth(INT32 red, INT32 green, INT32 blue, INT32 alpha);
+#endif
+
 UINT8 graphics_started = 0; // Is used in console.c and screen.c
 
 // To disable fullscreen at startup
@@ -110,7 +167,11 @@ boolean allow_fullscreen = false;
 
 static SDL_bool disable_fullscreen = SDL_FALSE;
 
+#if defined(__ANDROID__)
+#define USE_FULLSCREEN SDL_TRUE
+#else
 #define USE_FULLSCREEN (disable_fullscreen||!allow_fullscreen)?0:cv_fullscreen.value
+#endif
 
 static SDL_bool disable_mouse = SDL_FALSE;
 #define USE_MOUSEINPUT (!disable_mouse && cv_usemouse.value && havefocus)
@@ -130,12 +191,25 @@ static      SDL_Color    localPalette[256];
 static       SDL_bool    mousegrabok = SDL_TRUE;
 static       SDL_bool    wrapmouseok = SDL_FALSE;
 #define HalfWarpMouse(x,y) if (wrapmouseok) SDL_WarpMouseInWindow(window, (Uint16)(x/2),(Uint16)(y/2))
+#if 1
+// STAR NOTE: hi
+static       SDL_bool    renderinit = SDL_FALSE;
+// ROMONEY NOTE: BYE.
+#endif
+static       SDL_bool    exposevideo = SDL_FALSE;
 static       SDL_bool    usesdl2soft = SDL_FALSE;
 static       SDL_bool    borderlesswindow = SDL_FALSE;
+
+static       Sint32      appWindowWidth = 0;
+static       Sint32      appWindowHeight = 0;
+static       SDL_bool    appOnBackground = SDL_FALSE;
 
 Uint16      realwidth = BASEVIDWIDTH;
 Uint16      realheight = BASEVIDHEIGHT;
 
+static SDL_Rect src_rect = { 0, 0, 0, 0 };
+
+// SDL2 vars
 SDL_Window   *window;
 SDL_Renderer *renderer;
 static SDL_Texture  *texture;
@@ -143,7 +217,7 @@ static SDL_bool      havefocus = SDL_TRUE;
 
 static UINT32 refresh_rate;
 
-static boolean video_init = false;
+static SDL_bool video_init = SDL_FALSE;
 
 static SDL_bool Impl_CreateWindow(SDL_bool fullscreen);
 
@@ -172,37 +246,60 @@ static SDL_Surface *icoSurface = NULL;
 		CONS_Printf(str "\n", SDL_GetError()); \
 }
 
-static SDL_bool Impl_RenderContextCreate(void)
+#if defined(__ANDROID__)
+static SDL_bool Impl_HasContext(void)
 {
-	if (rendermode != render_opengl)
+	if (window)
 	{
-		int flags = 0; // Use this to set SDL_RENDERER_* flags now
-
-		if (usesdl2soft)
-			flags |= SDL_RENDERER_SOFTWARE;
-		else if (cv_vidwait.value)
+#ifdef HWRENDER
+		if (rendermode == render_opengl)
 		{
-#if SDL_VERSION_ATLEAST(2, 0, 18)
-			// If SDL is new enough, we can turn off vsync later.
-			flags |= SDL_RENDERER_PRESENTVSYNC;
-#else
-			// However, if it isn't, we should just silently turn vid_wait off
-			// This is because the renderer will be created before the config
-			// is read and vid_wait is set from the user's preferences, and thus
-			// vid_wait will have no effect.
-			CV_StealthSetValue(&cv_vidwait, 0);
-#endif
+			if (sdlglcontext)
+				return SDL_TRUE;
 		}
-
-		if (!renderer)
-			renderer = SDL_CreateRenderer(window, -1, flags);
-
-		if (renderer == NULL)
+		else
+#endif
 		{
-			VIDEO_INIT_ERROR("Couldn't create rendering context: %s");
-			return SDL_FALSE;
+			if (renderer)
+				return SDL_TRUE;
 		}
 	}
+
+	return SDL_FALSE;
+}
+#endif
+
+static SDL_bool Impl_RenderContextCreate(void)
+{
+	int flags = 0; // Use this to set SDL_RENDERER_* flags now
+
+	if (usesdl2soft)
+		flags |= SDL_RENDERER_SOFTWARE;
+	else if (cv_vidwait.value)
+	{
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+		// If SDL is new enough, we can turn off vsync later.
+		flags |= SDL_RENDERER_PRESENTVSYNC;
+#else
+		// However, if it isn't, we should just silently turn vid_wait off
+		// This is because the renderer will be created before the config
+		// is read and vid_wait is set from the user's preferences, and thus
+		// vid_wait will have no effect.
+		CV_StealthSetValue(&cv_vidwait, 0);
+#endif
+	}
+
+	if (!renderer)
+		renderer = SDL_CreateRenderer(window, -1, flags);
+
+#if 0
+	// STAR NOTE: ok
+	if (renderer == NULL)
+	{
+		VIDEO_INIT_ERROR("Couldn't create rendering context: %s");
+		return SDL_FALSE;
+	}
+#endif
 
 #ifdef HWRENDER
 	if (rendermode == render_opengl && vid.glstate != VID_GL_LIBRARY_ERROR)
@@ -223,7 +320,12 @@ static SDL_bool Impl_RenderContextCreate(void)
 	return SDL_TRUE;
 }
 
-static SDL_bool Impl_RenderContextReset(void)
+#if 0
+static void Impl_RenderContextDestroy(void)
+// Impl_RenderContextReset
+#else
+static SDL_bool Impl_RenderContextDestroy(void)
+#endif
 {
 	if (renderer)
 	{
@@ -247,22 +349,35 @@ static SDL_bool Impl_RenderContextReset(void)
 		bufSurface = NULL;
 	}
 
+	SDL_RenderClear(renderer);
+	SDL_RenderSetLogicalSize(renderer, realwidth, realheight);
+
 #ifdef HWRENDER
 	if (rendermode == render_opengl)
 	{
 		SDL_GL_MakeCurrent(window, sdlglcontext);
+		OglSdlSurface(realwidth, realheight);
 		SDL_GL_SetSwapInterval(cv_vidwait.value ? 1 : 0);
 
-		OglSdlSurface(realwidth, realheight);
+		glanisotropicmode_cons_t[1].value = maximumAnisotropy;
+
 		HWR_Startup();
+
+#if defined(__ANDROID__)
+		if (vid.glstate == VID_GL_LIBRARY_LOADED)
+			HWR_MakeScreenFinalTexture();
+#endif
 	}
 	else
 #endif
 	{
-		SDL_RenderClear(renderer);
-		SDL_RenderSetLogicalSize(renderer, realwidth, realheight);
 		Impl_VideoSetupSurfaces(realwidth, realheight);
 	}
+
+#ifdef DITHER
+	if (rendererchanged)
+		Impl_SetDither();
+#endif
 
 	return SDL_TRUE;
 }
@@ -272,11 +387,13 @@ static void Impl_VideoSetupSurfaces(int width, int height)
 	int bpp = 16;
 	int sw_texture_format = SDL_PIXELFORMAT_ABGR8888;
 
+#if !defined(__ANDROID__)
 	if (!usesdl2soft)
 	{
 		sw_texture_format = SDL_PIXELFORMAT_RGB565;
 	}
 	else
+#endif
 	{
 		bpp = 32;
 		sw_texture_format = SDL_PIXELFORMAT_RGBA8888;
@@ -304,6 +421,7 @@ static void Impl_SetupSoftwareBuffer(void)
 	size_t size;
 
 	vid.rowbytes = vid.width * vid.bpp;
+	vid.direct = NULL;
 
 	free(vid.buffer);
 
@@ -355,6 +473,8 @@ static SDL_bool SDLSetMode(INT32 width, INT32 height, SDL_bool fullscreen, SDL_b
 			if (wwidth != width || wheight != height)
 				SDL_SetWindowSize(window, width, height);
 
+			// STAR NOTE: maybe..... just maybe....
+//#if !defined(__ANDROID__)
 			if (reposition)
 			{
 				// Reposition window only in windowed mode
@@ -363,11 +483,14 @@ static SDL_bool SDLSetMode(INT32 width, INT32 height, SDL_bool fullscreen, SDL_b
 					SDL_WINDOWPOS_CENTERED_DISPLAY(SDL_GetWindowDisplayIndex(window))
 				);
 			}
+//#else
+//			(void)reposition;
+//#endif
 		}
 	}
 	else
 	{
-		if (Impl_CreateWindow(fullscreen) == SDL_FALSE)
+		if (!Impl_CreateWindow(fullscreen))
 			return SDL_FALSE;
 
 		wasfullscreen = fullscreen;
@@ -375,11 +498,9 @@ static SDL_bool SDLSetMode(INT32 width, INT32 height, SDL_bool fullscreen, SDL_b
 			SDL_SetWindowSize(window, width, height);
 		if (fullscreen)
 			SDL_SetWindowFullscreen(window, fullscreen_type);
-
-		Impl_SetDefaultWindowSizes();
 	}
 
-	if (Impl_RenderContextReset() == SDL_FALSE)
+	if (Impl_RenderContextDestroy() == SDL_FALSE)
 		I_Error("Couldn't create or reset rendering context");
 
 	if (vid.buffer)
@@ -392,6 +513,22 @@ static SDL_bool SDLSetMode(INT32 width, INT32 height, SDL_bool fullscreen, SDL_b
 
 	return SDL_TRUE;
 }
+
+#if defined(__ANDROID__)
+static void Impl_AppEnteredForeground(void)
+{
+	static boolean storagewarning = false;
+
+	if (Impl_RenderContextDestroy() == SDL_FALSE)
+		I_Error("Couldn't reset rendering context");
+
+	if (!storagewarning && !I_StoragePermission() && I_SystemStoragePermission())
+	{
+		CONS_Alert(CONS_NOTICE, M_GetText("Game must be restarted to save progress.\n"));
+		storagewarning = true;
+	}
+}
+#endif
 
 static void VidWaitChanged(void)
 {
@@ -552,6 +689,10 @@ static INT32 Impl_SDL_Scancode_To_Keycode(SDL_Scancode code)
 		case SDL_SCANCODE_LGUI:   return KEY_LEFTWIN;
 		case SDL_SCANCODE_RGUI:   return KEY_RIGHTWIN;
 
+#if defined(__ANDROID__)
+		case SDL_SCANCODE_AC_BACK: return KEY_ESCAPE;
+#endif
+
 		default:                  break;
 	}
 
@@ -655,14 +796,14 @@ static void TimingInfo(void)
 #ifdef __EMSCRIPTEN__
 	int mode = -1, value = -1;
 	emscripten_get_main_loop_timing(&mode, &value);
-	CONS_Printf("\x82" "Currect Timing Mode\n");
+	CONS_Printf("\x82" "Currect Timing Mode\n"); // romoney5:
 	if (mode == -1)
 	{
 		CONS_Printf(" Unknown\n");
 	}
 	else if (mode == EM_TIMING_SETTIMEOUT)
 	{
-		CONS_Printf(" everty %d ms\n", value);
+		CONS_Printf(" everty %d ms\n", value); // romoney5:
 	}
 	else if (mode == EM_TIMING_RAF)
 	{
@@ -676,14 +817,10 @@ static void TimingInfo(void)
 	{
 		CONS_Printf(" Unknown mode %d\n", mode);
 	}
-#endif
-}
-
-static void VID_Command_Info_f (void)
-{
+#else
 	SurfaceInfo(bufSurface, M_GetText("Current Engine Mode"));
 	SurfaceInfo(vidSurface, M_GetText("Current Video Mode"));
-	TimingInfo();
+#endif
 }
 
 static void VID_Command_ModeList_f(void)
@@ -705,6 +842,9 @@ static void VID_Command_Mode_f (void)
 		CONS_Printf(M_GetText("Video mode not present\n"));
 	else
 	{
+#ifdef NATIVESCREENRES
+		CV_StealthSetValue(&cv_nativeres, false);
+#endif
 		if (modenum < 0)
 			modenum = 0;
 
@@ -769,11 +909,77 @@ static void Impl_SetFocused(boolean focused)
 		S_ResumeAudio();
 }
 
+#if defined (__ANDROID__)
+static void Impl_AppWillEnterBackground(void)
+{
+	appOnBackground = SDL_TRUE;
+	Impl_SetFocused(false);
+}
+
+static void Impl_AppWillEnterForeground(void)
+{
+	appOnBackground = SDL_FALSE;
+	Impl_AppEnteredForeground();
+	Impl_SetFocused(true);
+}
+
+#if 0
+// STAR NOTE: hi Impl_PumpEvents
+#define USE_Impl_PumpEvents
+#endif
+
+#ifdef USE_Impl_PumpEvents
+static void Impl_PumpEvents(void)
+{
+	SDL_Event ev;
+
+#if defined(__ANDROID__)
+	SDL_bool focused = SDL_FALSE;
+#endif
+
+	SDL_PumpEvents();
+
+#define IgnoreEvent(evt) while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT, evt, evt))
+
+	IgnoreEvent(SDL_FINGERMOTION);
+	IgnoreEvent(SDL_FINGERDOWN);
+	IgnoreEvent(SDL_FINGERUP);
+
+	IgnoreEvent(SDL_APP_WILLENTERBACKGROUND);
+
+#undef IgnoreEvent
+
+#if defined(__ANDROID__)
+	while (SDL_PeepEvents(&ev, 1, SDL_GETEVENT, SDL_APP_WILLENTERFOREGROUND, SDL_APP_WILLENTERFOREGROUND))
+	{
+		if (focused == SDL_FALSE)
+#if 0
+			Impl_RenderContextReset();
+#else
+			// STAR NOTE: wuh 2
+			Impl_RenderContextDestroy();
+#endif
+		focused = SDL_TRUE;
+	}
+#endif
+}
+#endif
+#endif
+
 static void Impl_HandleWindowEvent(SDL_WindowEvent evt)
 {
 	static SDL_bool firsttimeonmouse = SDL_TRUE;
 	static SDL_bool mousefocus = SDL_TRUE;
 	static SDL_bool kbfocus = SDL_TRUE;
+
+#if defined(__ANDROID__)
+	static Sint32 windowWidth = 0;
+	static Sint32 windowHeight = 0;
+#endif
+
+#ifdef NATIVESCREENRES
+	boolean changed = false;
+#endif
 
 	switch (evt.event)
 	{
@@ -801,6 +1007,45 @@ static void Impl_HandleWindowEvent(SDL_WindowEvent evt)
 			break;
 		case SDL_WINDOWEVENT_DISPLAY_CHANGED:
 			Impl_SetDefaultWindowSizes();
+			break;
+		case SDL_WINDOWEVENT_SIZE_CHANGED:
+#if defined(__ANDROID__)
+			windowWidth = evt.data1;
+			windowHeight = evt.data2;
+
+			if (JNI_IsInMultiWindowMode())
+			{
+				appWindowWidth = windowWidth;
+				appWindowHeight = windowHeight;
+#ifdef NATIVESCREENRES
+				changed = (windowWidth != vid.width || windowHeight != vid.height);
+#endif
+			}
+			else
+#endif // defined(__ANDROID__)
+			{
+#ifdef NATIVESCREENRES
+				if (appWindowWidth || appWindowHeight)
+					changed = true;
+#endif
+				appWindowWidth = appWindowHeight = 0;
+			}
+
+#ifdef NATIVESCREENRES
+			if (cv_nativeres.value && changed)
+			{
+				SCR_CheckNativeMode();
+				setmodeneeded = vid.modenum + 1;
+
+				// Stealth change current resolution divider variable
+				if (cv_nativeresauto.value)
+				{
+					char f[16];
+					snprintf(f, sizeof(f), "%.6f", android_data.scr_resdiv);
+					CV_StealthSet(&cv_nativeresdiv, f);
+				}
+			}
+#endif
 			break;
 	}
 
@@ -881,9 +1126,9 @@ static void Impl_HandleMouseMotionEvent(SDL_MouseMotionEvent evt)
 		if (SDL_GetRelativeMouseMode())
 		{
 			if (SDL_GetMouseFocus() == window && SDL_GetKeyboardFocus() == window)
-			{
-				mousemovex += evt.xrel;
-				mousemovey += evt.yrel;
+			{	
+				mousemovex +=  evt.xrel;
+				mousemovey += -evt.yrel;
 				SDL_SetWindowGrab(window, SDL_TRUE);
 			}
 			firstmove = false;
@@ -1004,6 +1249,30 @@ static INT32 SDLJoyAxis(const Sint16 axis, evtype_t which)
 	return raxis;
 }
 
+static INT32 AccelerometerAxis(const INT32 axis)
+{
+#ifdef ACCELEROMETER
+	return (axis / 32) * cv_accelscale.value;
+#else
+	(void)axis;
+	return 0;
+#endif
+}
+
+static INT32 AccelerometerTilt(void)
+{
+#ifdef ACCELEROMETER
+	fixed_t tilt = cv_acceltilt.value;
+
+	tilt = FixedDiv(tilt, ACCELEROMETER_MAX_TILT_OFFSET);
+	tilt = FixedMul(tilt, 32768*FRACUNIT);
+
+	return FixedInt(tilt);
+#else
+	return 0;
+#endif
+}
+
 static void Impl_HandleJoystickAxisEvent(SDL_JoyAxisEvent evt)
 {
 	event_t event;
@@ -1014,29 +1283,46 @@ static void Impl_HandleJoystickAxisEvent(SDL_JoyAxisEvent evt)
 
 	event.key = event.x = event.y = INT32_MAX;
 
-	SDL_JoystickID joyid[2];
-
-	// Determine the Joystick IDs for each current open joystick
-	joyid[0] = SDL_JoystickInstanceID(JoyInfo.dev);
-	joyid[1] = SDL_JoystickInstanceID(JoyInfo2.dev);
-
-	if (evt.which == joyid[0])
-		event.type = ev_joystick;
-	else if (evt.which == joyid[1])
-		event.type = ev_joystick2;
-	else
-		return;
-
-	if (evt.axis%2)
+	if (evt.which == SDL_JoystickInstanceID(AccelerometerDevice))
 	{
-		event.key = evt.axis / 2;
-		event.x = SDLJoyAxis(evt.value, event.type);
+		if (G_CanUseAccelerometer())
+			event.type = ev_accelerometer;
+		else
+			return;
+
+		if (evt.axis == 3) // Move forwards / backwards
+			event.y = AccelerometerAxis((INT32)(-evt.value) - AccelerometerTilt());
+		else if (evt.axis == 1) // Move sideways
+			event.x = AccelerometerAxis(evt.value);
+		else
+			return;
 	}
 	else
 	{
-		evt.axis--;
-		event.key = evt.axis / 2;
-		event.y = SDLJoyAxis(evt.value, event.type);
+		SDL_JoystickID joyid[2];
+
+		// Determine the Joystick IDs for each current open joystick
+		joyid[0] = SDL_JoystickInstanceID(JoyInfo.dev);
+		joyid[1] = SDL_JoystickInstanceID(JoyInfo2.dev);
+
+		if (evt.which == joyid[0])
+			event.type = ev_joystick;
+		else if (evt.which == joyid[1])
+			event.type = ev_joystick2;
+		else
+			return;
+
+		if (evt.axis%2)
+		{
+			event.key = evt.axis / 2;
+			event.x = SDLJoyAxis(evt.value, event.type);
+		}
+		else
+		{
+			evt.axis--;
+			event.key = evt.axis / 2;
+			event.y = SDLJoyAxis(evt.value, event.type);
+		}
 	}
 
 	D_PostEvent(&event);
@@ -1073,48 +1359,246 @@ static void Impl_HandleJoystickButtonEvent(SDL_JoyButtonEvent evt, Uint32 type)
 {
 	event_t event;
 
-	SDL_JoystickID joyid[2];
+	if (I_JoystickIsTVRemote(evt.which + 1))
+	{
+		switch (evt.button)
+		{
+			case SDL_CONTROLLER_BUTTON_DPAD_UP:
+				event.key = KEY_REMOTEUP;
+				break;
+			case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+				event.key = KEY_REMOTEDOWN;
+				break;
+			case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+				event.key = KEY_REMOTELEFT;
+				break;
+			case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+				event.key = KEY_REMOTERIGHT;
+				break;
+			case SDL_CONTROLLER_BUTTON_A:
+				event.key = KEY_REMOTECENTER;
+				break;
+			case SDL_CONTROLLER_BUTTON_BACK:
+				event.key = KEY_REMOTEBACK;
+				break;
+			default:
+				return;
+		}
+	}
+	else
+	{
+		SDL_JoystickID joyid[2];
 
-	// Determine the Joystick IDs for each current open joystick
-	joyid[0] = SDL_JoystickInstanceID(JoyInfo.dev);
-	joyid[1] = SDL_JoystickInstanceID(JoyInfo2.dev);
+		// Determine the Joystick IDs for each current open joystick
+		joyid[0] = SDL_JoystickInstanceID(JoyInfo.dev);
+		joyid[1] = SDL_JoystickInstanceID(JoyInfo2.dev);
 
-	if (evt.which == joyid[0])
-	{
-		event.key = KEY_JOY1;
-	}
-	else if (evt.which == joyid[1])
-	{
-		event.key = KEY_2JOY1;
-	}
-	else return;
+		if (evt.which == joyid[0])
+		{
+			event.key = KEY_JOY1;
+		}
+		else if (evt.which == joyid[1])
+		{
+			event.key = KEY_2JOY1;
+		}
+		else return;
 
-	if (type == SDL_JOYBUTTONUP)
-	{
-		event.type = ev_keyup;
-	}
-	else if (type == SDL_JOYBUTTONDOWN)
-	{
-		event.type = ev_keydown;
-	}
-	else return;
+		if (type == SDL_JOYBUTTONUP)
+		{
+			event.type = ev_keyup;
+		}
+		else if (type == SDL_JOYBUTTONDOWN)
+		{
+			event.type = ev_keydown;
+		}
+		else return;
 
-	if (evt.button < JOYBUTTONS)
-	{
-		event.key += evt.button;
+		if (evt.button < JOYBUTTONS)
+		{
+			event.key += evt.button;
+		}
+		else return;
 	}
-	else return;
 
 	D_PostEvent(&event);
 }
 
-static void Impl_HandleVideoEvent(SDL_Event *evt)
+#ifdef TOUCHINPUTS
+static void Impl_GetDrawableSize(int *w, int *h)
+{
+	*w = realwidth;
+	*h = realheight;
+}
+
+static float Impl_GetDPI(void)
+{
+	return 1.0f;
+}
+
+static void Impl_DenormalizeTouchCoords(float *x, float *y)
+{
+	int w, h;
+	int pw, ph;
+	float scale;
+
+	SDL_GetWindowSize(window, &w, &h);
+	Impl_GetDrawableSize(&pw, &ph);
+
+	// Transform to window coordinates
+	*x = (*x) * ((float)pw / (float)w);
+	*y = (*y) * ((float)ph / (float)h);
+
+	// Divide by DPI
+	scale = Impl_GetDPI();
+	*x = (*x) / scale;
+	*y = (*y) / scale;
+
+	// Multiply by the window's size
+	SDL_GetWindowSize(window, &w, &h);
+	*x = (*x) * (float)w;
+	*y = (*y) * (float)h;
+}
+
+static void Impl_HandleTouchEvent(SDL_TouchFingerEvent evt)
+{
+	event_t event;
+	touchevent_t finger;
+	INT32 id = (INT32)(evt.fingerId);
+	float x, y, dx, dy;
+
+	if (id >= NUMTOUCHFINGERS)
+		return;
+
+	switch (evt.type)
+	{
+		case SDL_FINGERMOTION:
+			event.type = ev_touchmotion;
+			break;
+		case SDL_FINGERDOWN:
+			event.type = ev_touchdown;
+			break;
+		case SDL_FINGERUP:
+			event.type = ev_touchup;
+			break;
+		default:
+			// Don't generate any event.
+			return;
+	}
+
+	finger.fx = evt.x;
+	finger.fy = evt.y;
+	finger.fdx = (float)(evt.dx);
+	finger.fdy = (float)(-evt.dy);
+
+	Impl_DenormalizeTouchCoords(&finger.fx, &finger.fy);
+	x = roundf(finger.fx);
+	y = roundf(finger.fy);
+
+	Impl_DenormalizeTouchCoords(&finger.fdx, &finger.fdy);
+	dx = roundf(finger.fdx);
+	dy = roundf(finger.fdy);
+
+	finger.x = (INT32)x;
+	finger.y = (INT32)y;
+	finger.dx = (INT32)dx;
+	finger.dy = (INT32)dy;
+	finger.pressure = evt.pressure;
+
+	// Acknowledges the current finger's state.
+	TS_OnTouchEvent(id, event.type, &finger);
+
+	// Push an event into the queue.
+	// The key (finger id) will be used to retrieve the touch event's information.
+	event.key = id;
+	event.x = finger.x;
+	event.y = finger.y;
+
+	D_PostEvent(&event);
+
+	// A touch screen is present within the device.
+	touchscreenavailable = true;
+}
+#endif
+
+#ifdef VIRTUAL_KEYBOARD
+static char *textinputbuffer = NULL;
+static size_t textbufferlength = 0;
+static void (*textinputcallback)(char *, size_t);
+
+static void Impl_HandleTextInput(SDL_TextInputEvent evt)
+{
+	char *text;
+	size_t length, i, pos;
+
+	text = evt.text;
+	length = strlen(text);
+
+	if (textinputcallback != NULL)
+	{
+		textinputcallback(text, length);
+		return;
+	}
+
+	if (textinputbuffer == NULL)
+		return;
+
+	pos = strlen(textinputbuffer);
+	if (pos >= textbufferlength - 1)
+		return;
+
+	for (i = 0; i < length; i++)
+	{
+		unsigned char ch = text[i];
+
+		if (ch >= 32 && ch <= 127)
+		{
+			textinputbuffer[pos++] = ch;
+			textinputbuffer[pos++] = '\0';
+		}
+
+		if (strlen(textinputbuffer) >= textbufferlength - 1)
+			break;
+	}
+}
+#endif
+
+#if defined(__ANDROID__)
+int Android_EventFilter(void *userdata, SDL_Event *event)
+{
+	(void)userdata;
+
+	switch (event->type)
+	{
+		case SDL_APP_LOWMEMORY:
+		case SDL_APP_TERMINATING:
+			// TODO
+			return 0;
+		// WILLENTERBACKGROUND and WILLENTERFOREGROUND are not handled here,
+		// since Android doesn't seem to care if they happen too late.
+		// DIDENTERBACKGROUND and DIDENTERFOREGROUND aren't handled at all
+		default:
+			break;
+	}
+
+	return 1;
+}
+#endif
+
+void Impl_HandleVideoEvent(SDL_Event *evt)
 {
 	switch (evt->type)
 	{
 		case SDL_WINDOWEVENT:
 			Impl_HandleWindowEvent(evt->window);
 			break;
+#if defined(__ANDROID__)
+		case SDL_APP_WILLENTERBACKGROUND:
+			Impl_AppWillEnterBackground();
+			break;
+		case SDL_APP_WILLENTERFOREGROUND:
+			Impl_AppWillEnterForeground();
+			break;
+#endif
 		default:
 			break;
 	}
@@ -1138,9 +1622,11 @@ void I_GetEvent(void)
 			case SDL_KEYDOWN:
 				Impl_HandleKeyboardEvent(evt.key, evt.type);
 				break;
+#ifndef VIRTUAL_KEYBOARD
 			case SDL_TEXTINPUT:
 				Impl_HandleTextEvent(evt.text);
 				break;
+#endif
 			case SDL_MOUSEMOTION:
 				//if (!mouseMotionOnce)
 				Impl_HandleMouseMotionEvent(evt.motion);
@@ -1156,6 +1642,23 @@ void I_GetEvent(void)
 			case SDL_JOYAXISMOTION:
 				Impl_HandleJoystickAxisEvent(evt.jaxis);
 				break;
+#ifdef TOUCHINPUTS
+			case SDL_FINGERMOTION:
+			case SDL_FINGERDOWN:
+			case SDL_FINGERUP:
+				Impl_HandleTouchEvent(evt.tfinger);
+				break;
+#endif
+#ifdef VIRTUAL_KEYBOARD
+			case SDL_TEXTINPUT:
+				// If user pressed the console button, don't type the
+				// character into the console buffer.
+				if (evt.text.text[0] && !evt.text.text[1]
+					&& evt.text.text[0] != gamecontrol[GC_CONSOLE][0]
+					&& evt.text.text[0] != gamecontrol[GC_CONSOLE][1])
+					Impl_HandleTextInput(evt.text);
+				break;
+#endif
 #if 0
 			case SDL_JOYHATMOTION:
 				Impl_HandleJoystickHatEvent(evt.jhat)
@@ -1171,6 +1674,22 @@ void I_GetEvent(void)
 					SDL_Joystick *newjoy = SDL_JoystickOpen(index);
 
 					CONS_Debug(DBG_GAMELOGIC, "Joystick device index %d added\n", index + 1);
+
+					// Turns out I shouldn't care.
+					if (I_JoystickIsTVRemote(index + 1))
+					{
+						if (TVRemoteDevice)
+							SDL_JoystickClose(TVRemoteDevice);
+						TVRemoteDevice = newjoy;
+						break;
+					}
+					else if (I_JoystickIsAccelerometer(index + 1))
+					{
+						if (AccelerometerDevice)
+							SDL_JoystickClose(AccelerometerDevice);
+						AccelerometerDevice = newjoy;
+						break;
+					}
 
 					// Because SDL's device index is unstable, we're going to cheat here a bit:
 					// For the first joystick setting that is NOT active:
@@ -1228,8 +1747,8 @@ void I_GetEvent(void)
 					// This is a little wasteful since cv_usejoystick already calls this, but
 					// we need to do this in case CV_SetValue did nothing because the string was already same.
 					// if the device is already active, this should do nothing, effectively.
-					I_InitJoystick();
-					I_InitJoystick2();
+					I_ChangeJoystick();
+					I_ChangeJoystick2();
 
 					CONS_Debug(DBG_GAMELOGIC, "Joystick1 device index: %d\n", JoyInfo.oldjoy);
 					CONS_Debug(DBG_GAMELOGIC, "Joystick2 device index: %d\n", JoyInfo2.oldjoy);
@@ -1243,6 +1762,15 @@ void I_GetEvent(void)
 				}
 				break;
 			case SDL_JOYDEVICEREMOVED:
+				// TV remotes can (and will) disconnect. Just close the device.
+				// Accelerometers will never disconnect. Unless I'm mistaken.
+				if (TVRemoteDevice && evt.jdevice.which == SDL_JoystickInstanceID(TVRemoteDevice))
+				{
+					SDL_JoystickClose(TVRemoteDevice);
+					TVRemoteDevice = NULL;
+					break;
+				}
+
 				if (JoyInfo.dev && !SDL_JoystickGetAttached(JoyInfo.dev))
 				{
 					CONS_Debug(DBG_GAMELOGIC, "Joystick1 removed, device index: %d\n", JoyInfo.oldjoy);
@@ -1322,6 +1850,11 @@ void I_GetEvent(void)
 	gamekeydown[KEY_MOUSEWHEELDOWN] = gamekeydown[KEY_MOUSEWHEELUP] = 0;
 }
 
+INT32 I_AppOnBackground(void)
+{
+	return (appOnBackground == SDL_TRUE);
+}
+
 void I_StartupMouse(void)
 {
 	static SDL_bool firsttimeonmouse = SDL_TRUE;
@@ -1339,6 +1872,47 @@ void I_StartupMouse(void)
 		SDLdoGrabMouse();
 	else
 		SDLdoUngrabMouse();
+}
+
+void I_ShowVirtualKeyboard(char *buffer, size_t length)
+{
+#ifdef VIRTUAL_KEYBOARD
+	textinputbuffer = buffer;
+	textbufferlength = length;
+	textinputcallback = NULL;
+	SDL_StartTextInput();
+#else
+	(void)buffer;
+	(void)length;
+#endif
+}
+
+void I_SetVirtualKeyboardCallback(void (*callback)(char *, size_t))
+{
+#ifdef VIRTUAL_KEYBOARD
+	textinputcallback = callback;
+#else
+	(void)callback;
+#endif
+}
+
+boolean I_KeyboardOnScreen(void)
+{
+#ifdef VIRTUAL_KEYBOARD
+	return (SDL_IsTextInputActive() == SDL_TRUE) ? true : false;
+#else
+	return false;
+#endif
+}
+
+void I_CloseScreenKeyboard(void)
+{
+#ifdef VIRTUAL_KEYBOARD
+	textinputbuffer = NULL;
+	textbufferlength = 0;
+	textinputcallback = NULL;
+	SDL_StopTextInput();
+#endif
 }
 
 //
@@ -1392,6 +1966,9 @@ void I_FinishUpdate(void)
 
 	SCR_CalculateFPS();
 
+	if (appOnBackground == SDL_TRUE)
+		return;
+
 	if (marathonmode)
 		SCR_DisplayMarathonInfo();
 
@@ -1407,6 +1984,12 @@ void I_FinishUpdate(void)
 		|| (simulated_lag != 0 && consoleplayer == serverplayer && Playing())
 	))
 		SCR_DisplayLocalPing();
+
+#ifdef TOUCHINPUTS
+	// SRB2Android
+	if (touchscreenavailable && cv_showfingers.value && !(takescreenshot && !cv_touchscreenshots.value))
+		TS_DrawFingers();
+#endif
 
 	ST_MovieInfoDrawer();
 
@@ -1505,12 +2088,31 @@ void I_SetPalette(RGBA_t *palette)
 	if (bufSurface) SDL_SetPaletteColors(bufSurface->format->palette, localPalette, 0, 256);
 }
 
+void VID_DisplayGLError(void)
+{
+#ifdef HWRENDER
+	if (menuactive)
+	{
+		if (lastglerror)
+		{
+			size_t len = strlen(lastglerror);
+			while (lastglerror[len] == '\n' || lastglerror[len] == '\0')
+				lastglerror[len--] = '\0';
+			M_StartMessage(va(M_GetText("OpenGL failed to load:\n\n%s\n\n%s"), lastglerror, M_GetUserActionString(PRESS_A_KEY_MESSAGE)), NULL, MM_NOTHING);
+		}
+		else
+			M_ShowAnyKeyMessage("OpenGL failed to load.\nCheck the console\nor log file for details.\n\n");
+	}
+#endif
+}
+
 void VID_CheckGLLoaded(rendermode_t oldrender)
 {
 	(void)oldrender;
 #ifdef HWRENDER
 	if (vid.glstate == VID_GL_LIBRARY_ERROR) // Well, it didn't work the first time anyway.
 	{
+		android_data.renderer_switcherror = render_opengl;
 		rendermode = oldrender;
 		if (chosenrendermode == render_opengl) // fallback to software
 			rendermode = render_soft;
@@ -1523,9 +2125,17 @@ void VID_CheckGLLoaded(rendermode_t oldrender)
 #endif
 }
 
-boolean VID_CheckRenderer(void)
+INT32 VID_CheckRenderer(void)
 {
 	boolean rendererchanged = false;
+
+#if 1
+	// STAR NOTE: hi
+	boolean contextcreated = false;
+#if defined(__ANDROID__)
+	boolean modechanged = (renderinit == SDL_FALSE || vid.width != realwidth || vid.height != realheight);
+#endif
+#endif
 
 #ifdef HWRENDER
 	rendermode_t oldrenderer = rendermode;
@@ -1548,26 +2158,64 @@ boolean VID_CheckRenderer(void)
 
 			// Initialize OpenGL before calling SDLSetMode, because it calls OglSdlSurface.
 			if (vid.glstate == VID_GL_LIBRARY_NOTLOADED)
-				Impl_InitOpenGL();
+				Impl_InitOpenGL(); // romoney5 TODO: VID_StartupOpenGL();
 			else if (vid.glstate == VID_GL_LIBRARY_ERROR)
+			{
+				android_data.renderer_switcherror = rendermode;
 				rendererchanged = false;
+			}
 		}
 #endif
 
-		vid.change.renderer = -1;
+#if 1
+#ifdef HWRENDER
+		if (vid.glstate == VID_GL_LIBRARY_LOADED)
+		{
+			// From there, the OpenGL context was already created.
+			contextcreated = true;
+		}
+#endif
+
+		// STAR NOTE: hi
+#if !defined(__ANDROID__)
+		if (rendererchanged && !contextcreated)
+			Impl_RenderContextCreate();
+#endif
+#endif
+
+		setrenderneeded = 0;
 	}
 
-	if (SDLSetMode(vid.width, vid.height, USE_FULLSCREEN, vid.change.set != VID_RESOLUTION_RESIZED_WINDOW) == SDL_FALSE)
+	SDL_bool center = setmodeneeded ? SDL_TRUE : SDL_FALSE;
+
+#if 0
+	// STAR NOTE: further break away
+	realwidth = vid.width;
+	realheight = vid.height;
+#endif
+
+#if 1
+	// STAR NOTE: break away
+#if defined(__ANDROID__)
+	if (modechanged || rendererchanged)
+#if 0
+		Impl_RenderContextReset();
+#else
+		// STAR NOTE: wuh
+		Impl_RenderContextDestroy();
+#endif
+#endif
+#endif
+	// romoney5 TODO: find all instances of STAR NOTE and kill all if 1's/if 0's i'm genuinely done:sob
+
+	if (SDLSetMode(vid.width, vid.height, USE_FULLSCREEN, center) == SDL_FALSE)
 	{
 		if (!graphics_started)
-		{
-			// Guess I'll die
 			I_Error("Couldn't initialize video");
-		}
 		else
 		{
 			CONS_Printf("Couldn't initialize video\n");
-			return false;
+			return SDL_FALSE;
 		}
 	}
 
@@ -1585,6 +2233,16 @@ boolean VID_CheckRenderer(void)
 		HWR_Switch();
 		V_SetPalette(0);
 	}
+#endif
+
+#if 1
+	// STAR NOTE: hither
+#ifdef DITHER
+	if (rendererchanged)
+		Impl_SetDither();
+#endif
+
+	renderinit = SDL_TRUE;
 #endif
 
 	return rendererchanged;
@@ -1610,24 +2268,31 @@ static boolean Impl_GetCurrentDisplayMode(INT32 *width, INT32 *height)
 	return false;
 }
 
-boolean VID_GetNativeResolution(INT32 *width, INT32 *height)
+void VID_GetNativeResolution(INT32 *width, INT32 *height)
 {
 	INT32 w = 0, h = 0;
 
-	boolean success = Impl_GetCurrentDisplayMode(&w, &h);
-
-	if (!success)
+#if defined(__ANDROID__)
+	if (appWindowWidth && appWindowHeight)
 	{
-		w = BASEVIDWIDTH;
-		h = BASEVIDHEIGHT;
+		w = appWindowWidth;
+		h = appWindowHeight;
 	}
+#endif
 
-	if (width)
-		*width = w;
-	if (height)
-		*height = h;
+	if (M_CheckParm("-nativewidth") && M_IsNextParm())
+		w = atoi(M_GetNextParm());
+	if (M_CheckParm("-nativeheight") && M_IsNextParm())
+		h = atoi(M_GetNextParm());
 
-	return success;
+	if (!w || !h)
+		Impl_GetCurrentDisplayMode(&w, &h);
+
+	if (!w) w = BASEVIDWIDTH;
+	if (!h) h = BASEVIDHEIGHT;
+
+	if (width) *width = w;
+	if (height) *height = h;
 }
 
 void VID_SetSize(INT32 width, INT32 height)
@@ -1636,6 +2301,28 @@ void VID_SetSize(INT32 width, INT32 height)
 
 	vid.recalc = true;
 
+#ifdef NATIVESCREENRES
+	if (cv_nativeres.value)
+	{
+		INT32 w = 0, h = 0;
+
+		VID_GetNativeResolution(&w, &h);
+
+		vid.width = (INT32)((float)w / android_data.scr_resdiv);
+		vid.height = (INT32)((float)h / android_data.scr_resdiv);
+
+		if (vid.width > MAXVIDWIDTH)
+			vid.width = MAXVIDWIDTH;
+		else if (vid.width < BASEVIDWIDTH)
+			vid.width = BASEVIDWIDTH;
+
+		if (vid.height > MAXVIDHEIGHT)
+			vid.height = MAXVIDHEIGHT;
+		else if (vid.height < BASEVIDHEIGHT)
+			vid.height = BASEVIDHEIGHT;
+	}
+	else
+#endif
 	if (width > 0 && height > 0 && SCR_IsValidResolution(width, height))
 	{
 		vid.width = width;
@@ -1656,6 +2343,15 @@ void VID_RestoreWindow(void)
 {
 	if (window)
 		SDL_RestoreWindow(window);
+}
+
+static void Impl_BlitSurfaceRegion(void)
+{
+	SDL_BlitSurface(bufSurface, &src_rect, vidSurface, &src_rect);
+	// Fury -- there's no way around UpdateTexture, the GL backend uses it anyway
+	SDL_LockSurface(vidSurface);
+	SDL_UpdateTexture(texture, &src_rect, vidSurface->pixels, vidSurface->pitch);
+	SDL_UnlockSurface(vidSurface);
 }
 
 static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
@@ -1680,6 +2376,14 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 #endif
 
+#if defined(__ANDROID__)
+	Impl_SetColorBufferDepth(8, 8, 8, 8);
+#endif
+
+#ifdef NATIVESCREENRES
+	flags |= SDL_WINDOW_RESIZABLE;
+#endif
+
 	// Create a window
 	window = SDL_CreateWindow(va(WINDOWTITLE, realwidth, realheight), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
 			realwidth, realheight, flags);
@@ -1695,6 +2399,9 @@ static SDL_bool Impl_CreateWindow(SDL_bool fullscreen)
 #ifdef USE_WINDOW_ICON
 	Impl_SetWindowIcon();
 #endif
+
+	if (!Impl_RenderContextCreate())
+		return SDL_FALSE;
 
 	return SDL_TRUE;
 }
@@ -1735,7 +2442,57 @@ static void Impl_VideoSetupBuffer(void)
 	}
 }
 
-static void Impl_InitVideoSubSystem(void)
+#ifdef HAVE_GLES
+static void Impl_InitGLESDriver(void)
+{
+	const char *driver_name = NULL;
+	int version_major, version_minor;
+
+#ifdef HAVE_GLES2
+	driver_name = "opengles2";
+	version_major = 2;
+	version_minor = 0;
+#else
+	driver_name = "opengles";
+	version_major = 1;
+	version_minor = 1;
+#endif
+
+	SDL_SetHint(SDL_HINT_RENDER_DRIVER, driver_name);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, version_major);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, version_minor);
+}
+#endif
+
+#if defined(__ANDROID__)
+static void Impl_SetColorBufferDepth(INT32 red, INT32 green, INT32 blue, INT32 alpha)
+{
+	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, red);
+	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, green);
+	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, blue);
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, alpha);
+}
+#endif
+
+#ifdef NATIVESCREENRES
+static void Impl_SetNativeResolution(void)
+{
+	VID_GetNativeResolution(&vid.width, &vid.height);
+
+	if (vid.width > MAXVIDWIDTH)
+		vid.width = MAXVIDWIDTH;
+	else if (vid.width < BASEVIDWIDTH)
+		vid.width = BASEVIDWIDTH;
+
+	if (vid.height > MAXVIDHEIGHT)
+		vid.height = MAXVIDHEIGHT;
+	else if (vid.height < BASEVIDHEIGHT)
+		vid.height = BASEVIDHEIGHT;
+}
+#endif
+
+void Impl_InitVideoSubSystem(void)
 {
 	if (video_init)
 		return;
@@ -1746,8 +2503,49 @@ static void Impl_InitVideoSubSystem(void)
 		return;
 	}
 
-	video_init = true;
+#ifdef HAVE_GLES
+	Impl_InitGLESDriver();
+#endif
+
+#ifdef MOBILE_PLATFORM
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
+
+#if defined(__ANDROID__)
+	// render_none means the current renderer is undetermined, so we only use SDL's renderer and texture
+	vid.width = BASEVIDWIDTH;
+	vid.height = BASEVIDHEIGHT;
+	rendermode = render_none;
+
+	// Create the window now, so that the screen doesn't change orientation later
+	if (SDLSetMode(vid.width, vid.height, USE_FULLSCREEN, SDL_TRUE) == SDL_FALSE)
+		I_Error("Couldn't initialize video");
+#endif
+
+	video_init = SDL_TRUE;
 }
+
+#ifdef DITHER
+static void Impl_SetDither(void)
+{
+	if (!graphics_started)
+		return;
+
+	if (rendermode == render_soft)
+	{
+#if defined(__ANDROID__)
+		if (cv_dither.value)
+			glEnable(GL_DITHER);
+		else
+			glDisable(GL_DITHER);
+#endif
+	}
+#ifdef HWRENDER
+	else if (rendermode == render_opengl && vid.glstate == VID_GL_LIBRARY_LOADED)
+		HWD.pfnSetSpecialState(HWD_SET_DITHER, cv_dither.value);
+#endif
+}
+#endif
 
 void I_StartupGraphics(void)
 {
@@ -1767,6 +2565,9 @@ void I_StartupGraphics(void)
 	COM_AddCommand ("vid_height", VID_Command_Height_f, 0);
 	CV_RegisterVar (&cv_vidwait);
 	CV_RegisterVar (&cv_stretch);
+#ifdef DITHER
+	CV_RegisterVar (&cv_dither);
+#endif
 	CV_RegisterVar (&cv_alwaysgrabmouse);
 	disable_mouse = M_CheckParm("-nomouse");
 	disable_fullscreen = M_CheckParm("-win") ? 1 : 0;
@@ -1790,7 +2591,15 @@ void I_StartupGraphics(void)
 			framebuffer = SDL_TRUE;
 	}
 
+#ifdef SPLASH_SCREEN_SUPPORTED
+	// free splash screen image data
+	SplashScreen_FreeImage();
+#endif
+
+#if 1
+	// STAR NOTE: hi
 	rendermode = render_soft;
+#endif
 
 	// Renderer choices
 	// Takes priority over the config.
@@ -1854,10 +2663,15 @@ void I_StartupGraphics(void)
 	vid.change.renderer = -1;
 
 	// Create window
+#ifdef NATIVESCREENRES
+	Impl_SetNativeResolution();
+	VID_CheckRenderer();
+#else
 #ifdef __EMSCRIPTEN__
 	VID_SetSize(BASEVIDWIDTH*2, BASEVIDHEIGHT*2);
 #else
 	VID_SetSize(BASEVIDWIDTH, BASEVIDHEIGHT);
+#endif
 #endif
 
 #ifdef HAVE_TTF
@@ -1875,6 +2689,9 @@ void I_StartupGraphics(void)
 	if (mousegrabok && !disable_mouse)
 		SDLdoGrabMouse();
 
+	// disable text input right off the bat, since we don't need it at the start.
+	I_SetTextInputMode(false);
+
 	graphics_started = true;
 
 	SDL_GL_SwapWindow(window);
@@ -1890,6 +2707,11 @@ static void Impl_InitOpenGL(void)
 #ifdef HWRENDER
 	if (vid.glstate == VID_GL_LIBRARY_LOADED)
 		return;
+
+#if defined(__ANDROID__)
+	// Force PO2-sized textures on mobile GPUs
+	gl_powersoftwo = true;
+#endif
 
 	HWD.pfnInit             = hwSym("Init",NULL);
 	HWD.pfnFinishUpdate     = NULL;
@@ -1934,7 +2756,13 @@ static void Impl_InitOpenGL(void)
 	HWD.pfnClearLightTables = hwSym("ClearLightTables",NULL);
 	HWD.pfnSetScreenPalette = hwSym("SetScreenPalette",NULL);
 
-	if (HWD.pfnInit())
+#if 1
+	// STAR NOTE: hi extended model rendering
+	HWD.pfnDeleteModelVBOs  = hwSym("DeleteModelVBOs",NULL);
+	HWD.pfnDeleteModelData  = hwSym("DeleteModelData",NULL);
+#endif
+
+	if (GLBackend_Init())
 		vid.glstate = VID_GL_LIBRARY_LOADED;
 	else
 	{
@@ -1945,8 +2773,353 @@ static void Impl_InitOpenGL(void)
 		rendermode = render_soft;
 
 		vid.change.renderer = -1;
+		android_data.renderer_switcherror = render_opengl;
 	}
 #endif
+}
+
+#ifdef SPLASH_SCREEN_SUPPORTED
+//
+// Splash screen
+//
+
+static void PNG_IOReader(png_structp png_ptr, png_bytep data, png_size_t length)
+{
+	png_io_t *f = png_get_io_ptr(png_ptr);
+	if (length > (f->size - f->position))
+		png_error(png_ptr, "PNG_IOReader: buffer overrun");
+	memcpy(data, f->buffer + f->position, length);
+	f->position += length;
+}
+
+static UINT32 *SplashScreen_LoadImage(const UINT8 *source, size_t source_size, UINT32 *dest_w, UINT32 *dest_h)
+{
+	png_structp png_ptr;
+	png_infop png_info_ptr;
+	png_uint_32 width, height;
+	int bit_depth, color_type;
+	png_uint_32 x, y;
+#ifdef PNG_SETJMP_SUPPORTED
+#ifdef USE_FAR_KEYWORD
+	jmp_buf jmpbuf;
+#endif
+#endif
+
+	UINT32 *dest_img, *dest_img_p;
+
+	png_io_t png_io;
+	png_bytep *row_pointers;
+
+	png_ptr = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+	if (!png_ptr)
+		return NULL;
+
+	png_info_ptr = png_create_info_struct(png_ptr);
+	if (!png_info_ptr)
+	{
+		png_destroy_read_struct(&png_ptr, NULL, NULL);
+		return NULL;
+	}
+
+#ifdef USE_FAR_KEYWORD
+	if (setjmp(jmpbuf))
+#else
+	if (setjmp(png_jmpbuf(png_ptr)))
+#endif
+	{
+		png_destroy_read_struct(&png_ptr, &png_info_ptr, NULL);
+		return NULL;
+	}
+#ifdef USE_FAR_KEYWORD
+	png_memcpy(png_jmpbuf(png_ptr), jmpbuf, sizeof jmp_buf);
+#endif
+
+	png_io.buffer = source;
+	png_io.size = source_size;
+	png_io.position = 0;
+	png_set_read_fn(png_ptr, &png_io, PNG_IOReader);
+
+#ifdef PNG_SET_USER_LIMITS_SUPPORTED
+	png_set_user_limits(png_ptr, 2048, 2048);
+#endif
+
+	png_read_info(png_ptr, png_info_ptr);
+	png_get_IHDR(png_ptr, png_info_ptr, &width, &height, &bit_depth, &color_type, NULL, NULL, NULL);
+
+	if (bit_depth == 16)
+		png_set_strip_16(png_ptr);
+
+	if (color_type == PNG_COLOR_TYPE_GRAY || color_type == PNG_COLOR_TYPE_GRAY_ALPHA)
+		png_set_gray_to_rgb(png_ptr);
+	else if (color_type == PNG_COLOR_TYPE_PALETTE)
+		png_set_palette_to_rgb(png_ptr);
+
+	if (png_get_valid(png_ptr, png_info_ptr, PNG_INFO_tRNS))
+		png_set_tRNS_to_alpha(png_ptr);
+	else if (color_type != PNG_COLOR_TYPE_RGB_ALPHA && color_type != PNG_COLOR_TYPE_GRAY_ALPHA)
+	{
+#if PNG_LIBPNG_VER < 10207
+		png_set_filler(png_ptr, 0xFF, PNG_FILLER_AFTER);
+#else
+		png_set_add_alpha(png_ptr, 0xFF, PNG_FILLER_AFTER);
+#endif
+	}
+
+	png_read_update_info(png_ptr, png_info_ptr);
+
+	row_pointers = (png_bytep*)malloc(sizeof(png_bytep) * height);
+	for (y = 0; y < height; y++)
+		row_pointers[y] = (png_byte*)malloc(png_get_rowbytes(png_ptr, png_info_ptr));
+	png_read_image(png_ptr, row_pointers);
+
+	dest_img = (UINT32 *)(malloc(width * height * sizeof(UINT32)));
+	dest_img_p = dest_img;
+
+	for (y = 0; y < height; y++)
+	{
+		png_bytep row = row_pointers[y];
+		for (x = 0; x < width; x++)
+		{
+			png_bytep px = &(row[x * 4]);
+			*dest_img_p = R_PutRgbaRGBA((UINT8)px[0], (UINT8)px[1], (UINT8)px[2], (UINT8)px[3]);
+			dest_img_p++;
+		}
+		free(row_pointers[y]);
+	}
+
+	free(row_pointers);
+	png_destroy_read_struct(&png_ptr, &png_info_ptr, NULL);
+
+	*dest_w = (UINT32)(width);
+	*dest_h = (UINT32)(height);
+	return dest_img;
+}
+
+static void SplashScreen_FreeImage(void)
+{
+	if (splashScreen.image)
+	{
+		free(splashScreen.image);
+		splashScreen.image = NULL;
+	}
+}
+#endif // SPLASH_SCREEN_SUPPORTED
+
+#ifdef SPLASH_SCREEN
+#if 0
+static void Impl_LoadSplashScreen(void)
+#else
+SDL_bool Impl_LoadSplashScreen(void)
+#endif
+{
+#ifndef SPLASH_SCREEN_SUPPORTED
+	return SDL_FALSE;
+#else
+	struct SDL_RWops *file;
+	Sint64 filesize;
+	void *filedata;
+	UINT32 swidth, sheight;
+
+#if 0
+	// STAR NOTE: hi video subsystem
+	Impl_InitVideoSubSystem();
+#endif
+
+	// load splash.png
+	file = SDL_RWFromFile("splash.png", "rb");
+	if (!file) // not found?
+	{
+		CONS_Alert(CONS_ERROR, "splash screen image not found\n");
+		return SDL_FALSE;
+	}
+
+	filesize = SDL_RWsize(file);
+	if (filesize < 0) // wut?
+	{
+		CONS_Alert(CONS_ERROR, "error getting the file size of the splash screen image\n");
+		return SDL_FALSE;
+	}
+	else if (filesize == 0)
+	{
+		CONS_Alert(CONS_ERROR, "splash screen image is empty\n");
+		return SDL_FALSE;
+	}
+
+	filedata = malloc((size_t)filesize);
+	if (!filedata) // somehow couldn't malloc
+	{
+		CONS_Alert(CONS_ERROR, "could not allocate memory for the splash screen image\n");
+		return SDL_FALSE;
+	}
+
+	SDL_RWread(file, filedata, 1, filesize);
+	SDL_RWclose(file);
+
+	splashScreen.image = SplashScreen_LoadImage((UINT8 *)filedata, (size_t)filesize, &swidth, &sheight);
+	free(filedata); // free the file data because it isn't needed anymore
+
+	if (splashScreen.image == NULL)
+	{
+		CONS_Alert(CONS_ERROR, "failed to read the splash screen image");
+		return SDL_FALSE;
+	}
+
+	// create the window
+	vid.width = swidth;
+	vid.height = sheight;
+#if 1
+	// STAR NOTE: hi
+	rendermode = render_none;
+#else
+	// STAR NOTE: this here is unnecessary i believe
+	rendermode = render_soft;
+
+	src_rect.w = vid.width;
+	src_rect.h = vid.height;
+#endif
+
+#if 0
+	if (SDLSetMode(swidth, sheight, USE_FULLSCREEN, SDL_TRUE) == SDL_FALSE)
+#else
+	// STAR NOTE: hi (again!)
+	if (SDLSetMode(vid.width, vid.height, USE_FULLSCREEN, SDL_TRUE) == SDL_FALSE)
+#endif
+		return SDL_FALSE;
+
+	// create a surface from the image
+	bufSurface = SDL_CreateRGBSurfaceFrom(
+		splashScreen.image,
+		swidth, sheight, 32, (swidth * 4),
+		0x000000FF, 0x0000FF00, 0x00FF0000, 0xFF000000
+	);
+	if (!bufSurface)
+	{
+		CONS_Alert(CONS_ERROR, "could not create a surface for the splash screen image\n");
+		SplashScreen_FreeImage();
+		return SDL_FALSE;
+	}
+
+	splashScreen.displaying = SDL_TRUE;
+	return SDL_TRUE;
+#endif
+}
+#endif
+
+void APK_I_ShowSplashScreen(void)
+{
+#ifdef SPLASH_SCREEN
+#if 0
+	if (splashScreen.displaying == SDL_TRUE && renderer)
+#else
+	// STAR NOTE: hi
+	if (splashScreen.displaying != SDL_TRUE)
+		Impl_LoadSplashScreen();
+
+#if 1
+	UINT32 delay = SDL_GetTicks() + 500; // like half a second
+#else
+	UINT32 delay = SDL_GetTicks() + 2000; // two seconds
+#endif
+
+	do
+#endif
+	{
+		Impl_BlitSurfaceRegion();
+		SDL_RenderClear(renderer);
+		if (texture)
+			SDL_RenderCopy(renderer, texture, NULL, NULL);
+		SDL_RenderPresent(renderer);
+#if 0
+	}
+#else
+	// STAR NOTE: hi
+	} while (SDL_GetTicks() < delay);
+#endif
+#endif
+}
+
+void APK_I_HideSplashScreen(void)
+{
+#ifdef SPLASH_SCREEN
+	if (splashScreen.displaying != SDL_TRUE)
+		return;
+
+	free(splashScreen.image);
+	splashScreen.image = NULL;
+	splashScreen.displaying = SDL_FALSE;
+#endif
+}
+
+void I_ReportProgress(int progress)
+{
+	if (rendermode == render_opengl)
+		return;
+
+	SDL_Rect base, back, front;
+	const int progress_height = (vid.height / 10);
+	float fprogress;
+
+	// Offset the progress bar with the aspect ratio
+	int scrw, scrh;
+	float aspect[2];
+	float x = 0.0f;
+
+#ifdef USE_Impl_PumpEvents
+	// STAR NOTE: pump it up!
+	Impl_PumpEvents();
+#endif
+	SDL_GetWindowSize(window, &scrw, &scrh);
+
+	aspect[0] = ((float)scrw) / scrh;
+	aspect[1] = ((float)realwidth) / vid.height;
+
+	if (aspect[0] < aspect[1])
+		x = (aspect[0] / aspect[1]);
+
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+	SDL_RenderClear(renderer);
+
+	base.x = base.y = 0;
+	base.w = realwidth;
+	base.h = realheight;
+
+	Impl_BlitSurfaceRegion();
+	SDL_RenderCopy(renderer, texture, NULL, NULL);
+
+	// dim screen
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 128);
+	SDL_RenderFillRect(renderer, &base);
+
+	// render back of progress bar
+	back.x = (int)x;
+	back.y = realheight - progress_height;
+	back.w = realwidth;
+	back.h = progress_height;
+
+	SDL_SetRenderDrawColor(renderer, 60, 60, 60, 255);
+	SDL_RenderFillRect(renderer, &back);
+
+	// render front of progress bar
+	front.x = back.x;
+	front.y = back.y;
+	front.h = back.h;
+
+	fprogress = ((float)progress / 100.0f);
+	front.w = (int)((float)realwidth * fprogress);
+
+	SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+	SDL_RenderFillRect(renderer, &front);
+
+	// reset color
+	SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+
+	// display
+	SDL_RenderPresent(renderer);
+
+	// makes the border black
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 }
 
 void I_ShutdownGraphics(void)
@@ -1985,6 +3158,10 @@ void I_ShutdownGraphics(void)
 	I_OutputMsg("shut down\n");
 
 #ifdef HWRENDER
+#ifndef HAVE_GLES
+	if (GLUhandle)
+		hwClose(GLUhandle);
+#endif
 	if (sdlglcontext)
 	{
 		SDL_GL_DeleteContext(sdlglcontext);

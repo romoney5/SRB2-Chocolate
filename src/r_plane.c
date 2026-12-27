@@ -353,12 +353,14 @@ void R_ClearFFloorClips (void)
 	INT32 i, p;
 
 	// opening / clipping determination
-	for (i = 0; i < viewwidth; i++)
+	for (p = 0; p < MAXFFLOORS; p++)
 	{
-		for (p = 0; p < MAXFFLOORS; p++)
+		visffloor_t *foffloor = &ffloor[p];
+
+		for (i = 0; i < viewwidth; i++)
 		{
-			ffloor[p].f_clip[i] = (INT16)viewheight;
-			ffloor[p].c_clip[i] = -1;
+			foffloor->f_clip[i] = (INT16)viewheight;
+			foffloor->c_clip[i] = -1;
 		}
 	}
 
@@ -371,7 +373,7 @@ void R_ClearFFloorClips (void)
 //
 void R_ClearPlanes(void)
 {
-	INT32 i, p;
+	INT32 i;
 
 	// opening / clipping determination
 	for (i = 0; i < viewwidth; i++)
@@ -379,12 +381,9 @@ void R_ClearPlanes(void)
 		floorclip[i] = (INT16)viewheight;
 		ceilingclip[i] = -1;
 		frontscale[i] = INT32_MAX;
-		for (p = 0; p < MAXFFLOORS; p++)
-		{
-			ffloor[p].f_clip[i] = (INT16)viewheight;
-			ffloor[p].c_clip[i] = -1;
-		}
 	}
+
+	R_ClearFFloorClips();
 
 	for (i = 0; i < MAXVISPLANES; i++)
 	for (*freehead = visplanes[i], visplanes[i] = NULL;
@@ -1037,6 +1036,11 @@ void R_DrawSinglePlane(visplane_t *pl)
 					// Copy the current scene, ugh
 					INT32 top = pl->high-8;
 					INT32 bottom = pl->low+8;
+					if (splitscreen && viewplayer == &players[secondarydisplayplayer])
+					{
+						top += vid.height>>1;
+						bottom += vid.height>>1;
+					}
 
 					if (top < 0)
 						top = 0;
@@ -1046,9 +1050,10 @@ void R_DrawSinglePlane(visplane_t *pl)
 					spanfunctype = SPANDRAWFUNC_WATER;
 
 					// Only copy the part of the screen we need
-					VID_BlitLinearScreen((splitscreen && viewplayer == &players[secondarydisplayplayer]) ? screens[0] + (top+(vid.height>>1))*vid.width : screens[0]+((top)*vid.width), screens[1]+((top)*vid.width),
-										 vid.width, bottom-top,
-										 vid.width, vid.width);
+					if (top < bottom)
+						VID_BlitLinearScreen(screens[0]+((top)*vid.width), screens[1]+((top)*vid.width),
+											 vid.width, bottom-top,
+											 vid.width, vid.width);
 				}
 			}
 		}

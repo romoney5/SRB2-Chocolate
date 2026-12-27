@@ -72,11 +72,17 @@ EXPORT void HWRAPI(SetShaderInfo) (hwdshaderinfo_t info, INT32 value);
 
 EXPORT boolean HWRAPI(PushShaderUniform) (UINT32 shader_id, const char *uniform_name, INT32 num_items, INT32 num_components, float *values);
 
-EXPORT void HWRAPI(SetPaletteLookup)(UINT8 *lut);
-EXPORT UINT32 HWRAPI(CreateLightTable)(RGBA_t *hw_lighttable);
-EXPORT void HWRAPI(UpdateLightTable)(UINT32 id, RGBA_t *hw_lighttable);
-EXPORT void HWRAPI(ClearLightTables)(void);
-EXPORT void HWRAPI(SetScreenPalette)(RGBA_t *palette);
+EXPORT void HWRAPI(SetPaletteLookup) (UINT8 *lut);
+EXPORT UINT32 HWRAPI(CreateLightTable) (RGBA_t *hw_lighttable);
+EXPORT void HWRAPI(UpdateLightTable) (UINT32 id, RGBA_t *hw_lighttable);
+EXPORT void HWRAPI(ClearLightTables) (void);
+EXPORT void HWRAPI(SetScreenPalette) (RGBA_t *palette);
+
+#if 1
+// STAR NOTE: hi extended model rendering
+EXPORT void HWRAPI(DeleteModelVBOs) (model_t *model);
+EXPORT void HWRAPI(DeleteModelData) (void);
+#endif
 
 // ==========================================================================
 //                                      HWR DRIVER OBJECT, FOR CLIENT PROGRAM
@@ -134,6 +140,12 @@ struct hwdriver_s
 	UpdateLightTable    pfnUpdateLightTable;
 	ClearLightTables    pfnClearLightTables;
 	SetScreenPalette    pfnSetScreenPalette;
+
+#if 1
+	// STAR NOTE: hi extended model rendering for modelpack stuff i think
+	DeleteModelVBOs     pfnDeleteModelVBOs;
+	DeleteModelData     pfnDeleteModelData;
+#endif
 };
 
 extern struct hwdriver_s hwdriver;

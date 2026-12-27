@@ -60,18 +60,26 @@ void I_SetPalette(RGBA_t *palette);
 */
 void VID_SetSize(INT32 width, INT32 height);
 
-/**	\brief Checks the render state
-	\return	true if the renderer changed
+/**	\brief Returns the device's native resolution
 */
-boolean VID_CheckRenderer(void);
+void VID_GetNativeResolution(INT32 *width, INT32 *height);
+
+/**	\brief Checks the render state
+	\return	1 if the renderer changed, 0 if it did not
+*/
+INT32 VID_CheckRenderer(void);
 
 /**	\brief Load OpenGL mode
 */
 void VID_StartupOpenGL(void);
 
-/**	\brief Checks if OpenGL loaded
+/**	\brief Checks if OpenGL successfully loaded
 */
 void VID_CheckGLLoaded(rendermode_t oldrender);
+
+/**	\brief Displays an error if OpenGL failed to load
+*/
+void VID_DisplayGLError(void);
 
 /**	\brief Returns true if the window is maximized, and false if not
 */
@@ -80,10 +88,6 @@ boolean VID_IsMaximized(void);
 /**	\brief Restores the window
 */
 void VID_RestoreWindow(void);
-
-/**	\brief Gets the current display's size; returns true if it succeeded, and false if not
-*/
-boolean VID_GetNativeResolution(INT32 *width, INT32 *height);
 
 /**	\brief can video system do fullscreen
 */
@@ -100,6 +104,10 @@ void I_FinishUpdate(void);
 /**	\brief I_FinishUpdate(), but vsync disabled
 */
 void I_UpdateNoVsync(void);
+
+/**	\brief Returns 1 if the app is on the background, and is not supposed to render.
+*/
+INT32 I_AppOnBackground(void);
 
 /**	\brief	Wait for vertical retrace or pause a bit.
 
@@ -124,6 +132,10 @@ void I_BeginRead(void);
 /**	\brief Stop disk icon
 */
 void I_EndRead(void);
+
+/**	\brief Report visual progress for some long operation
+*/
+void I_ReportProgress(int progress);
 
 UINT32 I_GetRefreshRate(void);
 

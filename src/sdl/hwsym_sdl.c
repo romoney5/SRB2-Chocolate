@@ -45,11 +45,18 @@
 
 #ifdef HWRENDER
 #include "../hardware/hw_drv.h"
-#include "ogl_sdl.h"
-#ifdef STATIC_OPENGL
-#include "../hardware/r_opengl/r_opengl.h"
+#if defined(HAVE_GLES) || defined(HAVE_GLES2)
+	#include "ogl_es_sdl.h"
+	#ifdef STATIC_OPENGL
+		#include "../hardware/r_gles/r_gles.h"
+	#endif
+#else
+	#include "ogl_sdl.h"
+	#ifdef STATIC_OPENGL
+		#include "../hardware/r_opengl/r_opengl.h"
+	#endif
 #endif
-#endif
+#endif // HWRENDER
 
 #ifdef HW3SOUND
 #include "../hardware/hw3dsdrv.h"
@@ -117,6 +124,12 @@ void *hwSym(const char *funcName, void *handle)
 	GETFUNC(UpdateLightTable);
 	GETFUNC(ClearLightTables);
 	GETFUNC(SetScreenPalette);
+
+#if 1
+	// STAR NOTE: hi extended model rendering
+	GETFUNC(DeleteModelVBOs);
+	GETFUNC(DeleteModelData);
+#endif
 
 #else //HWRENDER
 	if (0 == strcmp("FinishUpdate", funcName))

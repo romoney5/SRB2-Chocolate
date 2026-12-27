@@ -48,6 +48,12 @@ Since I've used this repository as a testing workbench in the past (and the pres
 
 Any other branches not mentioned here are either already merged in or not noteworthy enough to make it into the list.
 
+## Requirements
+To compile this branch (choc-android-lazy):
+- Gradle
+- Java Development Kit (JDK)
+- Android SDK
+
 ## Banpyura Features
 
 ### HUD/Menus
@@ -143,7 +149,12 @@ Any other branches not mentioned here are either already merged in or not notewo
 
 ## Compiling
 
-See [SRB2 Wiki/Source code compiling](http://wiki.srb2.org/wiki/Source_code_compiling)
+Please refer to the wiki.
+
+### Requirements
+- Gradle
+- Java Development Kit (JDK)
+- Android SDK
 
 ## Disclaimer
 Sonic Team Junior is in no way affiliated with SEGA or Sonic Team. We do not claim ownership of any of SEGA's intellectual property used in SRB2.

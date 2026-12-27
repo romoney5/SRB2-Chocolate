@@ -52,10 +52,6 @@ static void UnSetRes(void);
 PFNWGLEXTSWAPCONTROLPROC wglSwapIntervalEXT = NULL;
 #endif
 
-PFNglClear pglClear;
-PFNglGetIntegerv pglGetIntegerv;
-PFNglGetString pglGetString;
-
 #define MAX_VIDEO_MODES   32
 static  vmode_t     video_modes[MAX_VIDEO_MODES];
 INT32     oglflags = 0;
@@ -117,7 +113,7 @@ BOOL WINAPI DllMain(HINSTANCE hinstDLL, // handle to DLL module
 #define pwglDeleteContext wglDeleteContext;
 #define pwglMakeCurrent wglMakeCurrent;
 #else
-static HMODULE OGL32;
+static HMODULE OGL32, GLU32;
 typedef void *(WINAPI *PFNwglGetProcAddress) (const char *);
 static PFNwglGetProcAddress pwglGetProcAddress;
 typedef HGLRC (WINAPI *PFNwglCreateContext) (HDC hdc);
@@ -129,9 +125,16 @@ static PFNwglMakeCurrent pwglMakeCurrent;
 #endif
 
 #ifndef STATIC_OPENGL
-void *GetGLFunc(const char *proc)
+void *GLBackend_GetFunction(const char *proc)
 {
 	void *func = NULL;
+	if (strncmp(proc, "glu", 3) == 0)
+	{
+		if (GLU32)
+			func = GetProcAddress(GLU32, proc);
+		else
+			return NULL;
+	}
 	if (pwglGetProcAddress)
 		func = pwglGetProcAddress(proc);
 	if (!func)
@@ -140,7 +143,7 @@ void *GetGLFunc(const char *proc)
 }
 #endif
 
-boolean LoadGL(void)
+boolean GLBackend_Init(void)
 {
 #ifndef STATIC_OPENGL
 	OGL32 = LoadLibrary("OPENGL32.DLL");
@@ -148,12 +151,14 @@ boolean LoadGL(void)
 	if (!OGL32)
 		return 0;
 
-	pwglGetProcAddress = GetGLFunc("wglGetProcAddress");
-	pwglCreateContext = GetGLFunc("wglCreateContext");
-	pwglDeleteContext = GetGLFunc("wglDeleteContext");
-	pwglMakeCurrent = GetGLFunc("wglMakeCurrent");
+	GLU32 = LoadLibrary("GLU32.DLL");
+
+	pwglGetProcAddress = GLBackend_GetFunction("wglGetProcAddress");
+	pwglCreateContext = GLBackend_GetFunction("wglCreateContext");
+	pwglDeleteContext = GLBackend_GetFunction("wglDeleteContext");
+	pwglMakeCurrent = GLBackend_GetFunction("wglMakeCurrent");
 #endif
-	return SetupGLfunc();
+	return GLBackend_LoadFunctions();
 }
 
 // -----------------+
@@ -242,7 +247,7 @@ static INT32 WINAPI SetRes(viddef_t *lvid, vmode_t *pcurrentmode)
 
 	// BP : why flush texture ?
 	//      if important flush also the first one (white texture) and restore it !
-	Flush();    // Flush textures.
+	GLTexture_Flush();    // Flush textures.
 
 // TODO: if not fullscreen, skip display stuff and just resize viewport stuff ...
 
@@ -339,18 +344,21 @@ static INT32 WINAPI SetRes(viddef_t *lvid, vmode_t *pcurrentmode)
 	GL_DBG_Printf("oglflags   : 0x%X\n", oglflags);
 
 #ifdef USE_WGL_SWAP
-	if (isExtAvailable("WGL_EXT_swap_control",gl_extensions))
-		wglSwapIntervalEXT = GetGLFunc("wglSwapIntervalEXT");
+	if (GLExtension_Available("WGL_EXT_swap_control"))
+		wglSwapIntervalEXT = GLBackend_GetFunction("wglSwapIntervalEXT");
 	else
 		wglSwapIntervalEXT = NULL;
 #endif
 
-	if (isExtAvailable("GL_EXT_texture_filter_anisotropic",gl_extensions))
+	if (GLExtension_Available("GL_EXT_texture_filter_anisotropic"))
 		pglGetIntegerv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maximumAnisotropy);
 	else
 		maximumAnisotropy = 0;
 
+#if 0
 	SetupGLFunc13();
+#endif
+	GLBackend_LoadExtraFunctions();
 
 	screen_depth = (GLbyte)(lvid->bpp*8);
 	if (screen_depth > 16)
@@ -358,8 +366,8 @@ static INT32 WINAPI SetRes(viddef_t *lvid, vmode_t *pcurrentmode)
 	else
 		textureformatGL = GL_RGB5_A1;
 
-	SetModelView(lvid->width, lvid->height);
-	SetStates();
+	GLBackend_SetModelView(lvid->width, lvid->height);
+	GLBackend_SetStates();
 	// we need to clear the depth buffer. Very important!!!
 	pglClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 
@@ -508,7 +516,7 @@ EXPORT void HWRAPI(Shutdown) (void)
 					nb_frames, nb_centiemes/100.0f, (100*nb_frames)/(double)nb_centiemes);
 #endif
 
-	Flush();
+	GLTexture_Flush();
 
 	// Exit previous mode
 	if (hGLRC)
@@ -519,6 +527,7 @@ EXPORT void HWRAPI(Shutdown) (void)
 		ReleaseDC(hWnd, hDC);
 		hDC = NULL;
 	}
+	FreeLibrary(GLU32);
 	FreeLibrary(OGL32);
 	GL_DBG_Printf ("HWRAPI Shutdown(DONE)\n");
 }
@@ -561,7 +570,7 @@ EXPORT void HWRAPI(SetPalette) (RGBA_t *pal)
 	if (memcmp(&myPaletteData, pal, palsize))
 	{
 		memcpy(&myPaletteData, pal, palsize);
-		Flush();
+		GLTexture_Flush();
 	}
 }
 

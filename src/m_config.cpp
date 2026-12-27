@@ -28,6 +28,9 @@ extern "C"
 #include "g_game.h"
 #include "doomstat.h"
 
+// Android
+#include "android/apk_main.h"
+
 }
 
 char configfile[MAX_WADPATH];
@@ -53,6 +56,8 @@ void Command_SaveConfig_f(void)
 		CONS_Printf(M_GetText("saveconfig <filename[.cfg]> [-silent] : save config to a file\n"));
 		return;
 	}
+
+	APK_CHECK_FOR_STORAGE_ACCESS({ return; })
 
 	strcpy(tmpstr, COM_Argv(1));
 	FIL_ForceExtension(tmpstr, ".cfg");
@@ -198,11 +203,11 @@ void M_SaveConfig(const char *filename, boolean forbanpyura)
 		}
 
 		// append srb2home to beginning of filename
-		// but check if srb2home isn't already there, first
-		if (!strstr(filename, srb2home))
-			filepath = va(pandf, srb2home, filename);
-		else
+		// but check if srb2home or srb2path aren't already there, first
+		if (strstr(filename, srb2home) || strstr(filename, srb2path))
 			filepath = Z_StrDup(filename);
+		else
+			filepath = va(pandf, srb2home, filename);
 
 		f = fopen(filepath, "w");
 		// change it only if valid

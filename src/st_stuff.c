@@ -15,6 +15,7 @@
 
 #include "doomdef.h"
 #include "g_game.h"
+#include "g_input.h"
 #include "r_local.h"
 #include "p_local.h"
 #include "f_finale.h"
@@ -42,11 +43,21 @@
 #include "hardware/hw_main.h"
 #endif
 
+#ifdef TOUCHINPUTS
+#include "ts_draw.h"
+#endif
+
 #include "lua_hud.h"
 #include "lua_hudlib_drawlist.h"
 #include "lua_hook.h"
 
 #include "r_fps.h"
+
+// Android
+#ifdef TOUCHINPUTS
+#include "ts_draw.h"
+#endif
+#include "android/apk_main.h"
 
 UINT16 objectsdrawn = 0;
 
@@ -165,6 +176,9 @@ hudinfo_t hudinfo[NUMHUDITEMS] =
 	{ 152, 168, 0}, // HUD_HUNTPICS
 
 	{ 288, 176, V_SNAPTORIGHT|V_SNAPTOBOTTOM}, // HUD_POWERUPS
+
+	// ANDROID
+	{ 250,   4, V_SNAPTORIGHT|V_SNAPTOTOP},    // ANDROID_HUD_LIVES
 };
 
 static huddrawlist_h luahuddrawlist_game[2];
@@ -816,15 +830,22 @@ static void ST_drawLivesArea(void)
 	INT32 v_colmap = V_YELLOWMAP, livescount = -1; // romoney5: i'm not touching this one
 	boolean notgreyedout = false;
 
+	// Android
+	hudinfo_t *lives = APK_ST_GetLivesHUDInfo();
+	INT32 x = (lives->x + 58);
+	INT32 y = (lives->y + 8);
+	INT32 f = lives->f;
+	(void)x;
+
 	if (!stplyr->skincolor)
 		return; // Just joined a server, skin isn't loaded yet!
 
-	if (F_GetPromptHideHud(hudinfo[HUD_LIVES].y))
+	if (F_GetPromptHideHud(lives->y))
 		return;
 
 	// face background
-	V_DrawSmallScaledPatch(hudinfo[HUD_LIVES].x, hudinfo[HUD_LIVES].y,
-		hudinfo[HUD_LIVES].f|V_PERPLAYER|V_HUDTRANS, livesback);
+	V_DrawSmallScaledPatch(lives->x, lives->y,
+		lives->f|V_PERPLAYER|V_HUDTRANS, livesback);
 
 	UINT16 facecolor = P_GetPlayerColor(stplyr);
 
@@ -833,8 +854,8 @@ static void ST_drawLivesArea(void)
 	{
 		// spectator face
 		UINT8 *colormap = R_GetTranslationColormap(stplyr->skin, SKINCOLOR_CLOUDY, GTC_CACHE);
-		V_DrawSmallMappedPatch(hudinfo[HUD_LIVES].x, hudinfo[HUD_LIVES].y,
-			hudinfo[HUD_LIVES].f|V_PERPLAYER|V_HUDTRANSHALF, faceprefix[stplyr->skin], colormap);
+		V_DrawSmallMappedPatch(lives->x, lives->y,
+			lives->f|V_PERPLAYER|V_HUDTRANSHALF, faceprefix[stplyr->skin], colormap);
 	}
 	else if (stplyr->mo && stplyr->mo->color)
 	{
@@ -843,8 +864,8 @@ static void ST_drawLivesArea(void)
 		patch_t *face = faceprefix[stplyr->skin];
 		if (stplyr->powers[pw_super] && !(stplyr->charflags & SF_NOSUPERSPRITES))
 			face = superprefix[stplyr->skin];
-		V_DrawSmallMappedPatch(hudinfo[HUD_LIVES].x, hudinfo[HUD_LIVES].y,
-			hudinfo[HUD_LIVES].f|V_PERPLAYER|V_HUDTRANS, face, colormap);
+		V_DrawSmallMappedPatch(lives->x, lives->y,
+			lives->f|V_PERPLAYER|V_HUDTRANS, face, colormap);
 		if (st_translucency == 10 && stplyr->powers[pw_super] == 1 && stplyr->mo->tracer)
 		{
 			INT32 v_supertrans = (stplyr->mo->tracer->frame & FF_TRANSMASK) >> FF_TRANSSHIFT;
@@ -852,8 +873,8 @@ static void ST_drawLivesArea(void)
 			{
 				v_supertrans <<= V_ALPHASHIFT;
 				colormap = R_GetTranslationColormap(stplyr->skin, stplyr->mo->tracer->color, GTC_CACHE);
-				V_DrawSmallMappedPatch(hudinfo[HUD_LIVES].x, hudinfo[HUD_LIVES].y,
-					hudinfo[HUD_LIVES].f|V_PERPLAYER|v_supertrans, face, colormap);
+				V_DrawSmallMappedPatch(lives->x, lives->y,
+					lives->f|V_PERPLAYER|v_supertrans, face, colormap);
 			}
 		}
 	}
@@ -956,7 +977,7 @@ static void ST_drawLivesArea(void)
 		if (candrawlives)
 		{
 			// x
-			V_DrawScaledPatch(hudinfo[HUD_LIVES].x+22, hudinfo[HUD_LIVES].y+10, hudinfo[HUD_LIVES].f|V_PERPLAYER|V_HUDTRANS, stlivex);
+			V_DrawScaledPatch(lives->x+22, lives->y+10, lives->f|V_PERPLAYER|V_HUDTRANS, stlivex);
 			if (livescount == INFLIVES)
 			{
 				V_DrawCharacter(hudinfo[HUD_LIVES].x+50, hudinfo[HUD_LIVES].y+8,
@@ -968,8 +989,8 @@ static void ST_drawLivesArea(void)
 					livescount++;
 				if (livescount > 99)
 					livescount = 99;
-				V_DrawRightAlignedString(hudinfo[HUD_LIVES].x+58, hudinfo[HUD_LIVES].y+8,
-					hudinfo[HUD_LIVES].f|V_PERPLAYER|(notgreyedout ? V_HUDTRANS : V_HUDTRANSHALF), va("%d",livescount));
+				V_DrawRightAlignedString(lives->x+58, lives->y+8,
+					lives->f|V_PERPLAYER|(notgreyedout ? V_HUDTRANS : V_HUDTRANSHALF), va("%d",livescount));
 			}
 		}
 		else
@@ -977,17 +998,17 @@ static void ST_drawLivesArea(void)
 			// Draw team name instead of lives, if possible.
 			if (G_TagGametype() && (stplyr->pflags & PF_TAGIT))
 			{
-				V_DrawRightAlignedString(hudinfo[HUD_LIVES].x+58, hudinfo[HUD_LIVES].y+8, V_HUDTRANS|hudinfo[HUD_LIVES].f|V_PERPLAYER, "IT!");
+				V_DrawRightAlignedString(lives->x+58, lives->y+8, V_HUDTRANS|lives->f|V_PERPLAYER, "IT!");
 			}
 			else if (G_GametypeHasTeams())
 			{
 				if (stplyr->ctfteam == 1)
 				{
-					V_DrawRightAlignedString(hudinfo[HUD_LIVES].x+58, hudinfo[HUD_LIVES].y+8, V_HUDTRANS|hudinfo[HUD_LIVES].f|V_PERPLAYER, "RED");
+					V_DrawRightAlignedString(lives->x+58, lives->y+8, V_HUDTRANS|lives->f|V_PERPLAYER, "RED");
 				}
 				else if (stplyr->ctfteam == 2)
 				{
-					V_DrawRightAlignedString(hudinfo[HUD_LIVES].x+58, hudinfo[HUD_LIVES].y+8, V_HUDTRANS|hudinfo[HUD_LIVES].f|V_PERPLAYER, "BLUE");
+					V_DrawRightAlignedString(lives->x+58, lives->y+8, V_HUDTRANS|lives->f|V_PERPLAYER, "BLUE");
 				}
 			}
 		}
@@ -995,25 +1016,32 @@ static void ST_drawLivesArea(void)
 	}
 
 	// name
-	v_colmap |= (V_HUDTRANS|hudinfo[HUD_LIVES].f|V_PERPLAYER);
+	v_colmap |= (V_HUDTRANS|lives->f|V_PERPLAYER);
 	if (strlen(skins[stplyr->skin]->hudname) <= 5)
-		V_DrawRightAlignedString(hudinfo[HUD_LIVES].x+58, hudinfo[HUD_LIVES].y, v_colmap, skins[stplyr->skin]->hudname);
+		V_DrawRightAlignedString(lives->x+58, lives->y, v_colmap, skins[stplyr->skin]->hudname);
 	else if (V_StringWidth(skins[stplyr->skin]->hudname, v_colmap) <= 48)
-		V_DrawString(hudinfo[HUD_LIVES].x+18, hudinfo[HUD_LIVES].y, v_colmap, skins[stplyr->skin]->hudname);
+		V_DrawString(lives->x+18, lives->y, v_colmap, skins[stplyr->skin]->hudname);
 	else if (V_ThinStringWidth(skins[stplyr->skin]->hudname, v_colmap) <= 40)
-		V_DrawRightAlignedThinString(hudinfo[HUD_LIVES].x+58, hudinfo[HUD_LIVES].y, v_colmap, skins[stplyr->skin]->hudname);
+		V_DrawRightAlignedThinString(lives->x+58, lives->y, v_colmap, skins[stplyr->skin]->hudname);
 	else
-		V_DrawThinString(hudinfo[HUD_LIVES].x+18, hudinfo[HUD_LIVES].y, v_colmap, skins[stplyr->skin]->hudname);
+		V_DrawThinString(lives->x+18, lives->y, v_colmap, skins[stplyr->skin]->hudname);
 
 	// Power Stones collected
 	if (G_RingSlingerGametype() && LUA_HudEnabled(hud_powerstones))
 	{
-		INT32 workx = hudinfo[HUD_LIVES].x+1, j;
+		INT32 workx = lives->x+1, j;
+
+		if (APK_ST_UseAltLivesHUD())
+			y = lives->y + 10;
+		else
+			y = lives->y - 9;
+		f |= (lives->f | V_HUDTRANS | V_PERPLAYER);
+
 		if ((leveltime & 1) && stplyr->powers[pw_invulnerability] && (stplyr->powers[pw_sneakers] == stplyr->powers[pw_invulnerability])) // hack; extremely unlikely to be activated unintentionally
 		{
 			for (j = 0; j < 7; ++j) // "super" indicator
 			{
-				V_DrawScaledPatch(workx, hudinfo[HUD_LIVES].y-9, V_HUDTRANS|hudinfo[HUD_LIVES].f|V_PERPLAYER, emeraldpics[1][j]);
+				V_DrawScaledPatch(workx, y, f, emeraldpics[1][j]);
 				workx += 8;
 			}
 		}
@@ -1022,7 +1050,7 @@ static void ST_drawLivesArea(void)
 			for (j = 0; j < 7; ++j) // powerstones
 			{
 				if (stplyr->powers[pw_emeralds] & (1 << j))
-					V_DrawScaledPatch(workx, hudinfo[HUD_LIVES].y-9, V_HUDTRANS|hudinfo[HUD_LIVES].f|V_PERPLAYER, emeraldpics[1][j]);
+					V_DrawScaledPatch(workx, y, f, emeraldpics[1][j]);
 				workx += 8;
 			}
 		}
@@ -1038,6 +1066,11 @@ static void ST_drawInput(void)
 
 	INT32 x = hudinfo[HUD_INPUT].x, y = hudinfo[HUD_INPUT].y;
 
+	// Bitten: android shit, assming it moves the hud based on if you are using touchinputs or not
+	INT32 f;
+	hudinfo_t *android_pos;
+	APK_ST_SetInputPosition(&x, &y, &f, &android_pos);
+
 	if (hu_showscores)
 		return;
 
@@ -1052,23 +1085,23 @@ static void ST_drawInput(void)
 		return;
 
 	// O backing
-	V_DrawFill(x, y-1, 16, 16, hudinfo[HUD_INPUT].f|20);
-	V_DrawFill(x, y+15, 16, 1, hudinfo[HUD_INPUT].f|29);
+	V_DrawFill(x, y-1, 16, 16, f|20);
+	V_DrawFill(x, y+15, 16, 1, f|29);
 
 	if (cv_showinputjoy.value) // joystick render!
 	{
-		/*V_DrawFill(x   , y   , 16,  1, hudinfo[HUD_INPUT.f|16);
-		V_DrawFill(x   , y+15, 16,  1, hudinfo[HUD_INPUT].f|16);
-		V_DrawFill(x   , y+ 1,  1, 14, hudinfo[HUD_INPUT].f|16);
-		V_DrawFill(x+15, y+ 1,  1, 14, hudinfo[HUD_INPUT].f|16); -- red's outline*/
+		/*V_DrawFill(x   , y   , 16,  1, f|16);
+		V_DrawFill(x   , y+15, 16,  1, f|16);
+		V_DrawFill(x   , y+ 1,  1, 14, f|16);
+		V_DrawFill(x+15, y+ 1,  1, 14, f|16); -- red's outline*/
 		if (stplyr->cmd.sidemove || stplyr->cmd.forwardmove)
 		{
 			// joystick hole
-			V_DrawFill(x+5, y+4, 6, 6, hudinfo[HUD_INPUT].f|29);
+			V_DrawFill(x+5, y+4, 6, 6, f|29);
 			// joystick top
 			V_DrawFill(x+3+stplyr->cmd.sidemove/12,
 				y+2-stplyr->cmd.forwardmove/12,
-				10, 10, hudinfo[HUD_INPUT].f|29);
+				10, 10, f|29);
 			V_DrawFill(x+3+stplyr->cmd.sidemove/9,
 				y+1-stplyr->cmd.forwardmove/9,
 				10, 10, accent);
@@ -1076,10 +1109,10 @@ static void ST_drawInput(void)
 		else
 		{
 			// just a limited, greyed out joystick top
-			V_DrawFill(x+3, y+11, 10, 1, hudinfo[HUD_INPUT].f|29);
+			V_DrawFill(x+3, y+11, 10, 1, f|29);
 			V_DrawFill(x+3,
 				y+1,
-				10, 10, hudinfo[HUD_INPUT].f|16);
+				10, 10, f|16);
 		}
 	}
 	else // arrows!
@@ -1093,10 +1126,10 @@ static void ST_drawInput(void)
 		else
 		{
 			offs = 1;
-			col = hudinfo[HUD_INPUT].f|16;
-			V_DrawFill(x- 2, y+10,  6,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+ 4, y+ 9,  1,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+ 5, y+ 8,  1,  1, hudinfo[HUD_INPUT].f|29);
+			col = f|16;
+			V_DrawFill(x- 2, y+10,  6,  1, f|29);
+			V_DrawFill(x+ 4, y+ 9,  1,  1, f|29);
+			V_DrawFill(x+ 5, y+ 8,  1,  1, f|29);
 		}
 		V_DrawFill(x- 2, y+ 5-offs,  6,  6, col);
 		V_DrawFill(x+ 4, y+ 6-offs,  1,  4, col);
@@ -1111,12 +1144,12 @@ static void ST_drawInput(void)
 		else
 		{
 			offs = 1;
-			col = hudinfo[HUD_INPUT].f|16;
-			V_DrawFill(x+ 5, y+ 3,  1,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+ 6, y+ 4,  1,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+ 7, y+ 5,  2,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+ 9, y+ 4,  1,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+10, y+ 3,  1,  1, hudinfo[HUD_INPUT].f|29);
+			col = f|16;
+			V_DrawFill(x+ 5, y+ 3,  1,  1, f|29);
+			V_DrawFill(x+ 6, y+ 4,  1,  1, f|29);
+			V_DrawFill(x+ 7, y+ 5,  2,  1, f|29);
+			V_DrawFill(x+ 9, y+ 4,  1,  1, f|29);
+			V_DrawFill(x+10, y+ 3,  1,  1, f|29);
 		}
 		V_DrawFill(x+ 5, y- 2-offs,  6,  6, col);
 		V_DrawFill(x+ 6, y+ 4-offs,  4,  1, col);
@@ -1131,10 +1164,10 @@ static void ST_drawInput(void)
 		else
 		{
 			offs = 1;
-			col = hudinfo[HUD_INPUT].f|16;
-			V_DrawFill(x+12, y+10,  6,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+11, y+ 9,  1,  1, hudinfo[HUD_INPUT].f|29);
-			V_DrawFill(x+10, y+ 8,  1,  1, hudinfo[HUD_INPUT].f|29);
+			col = f|16;
+			V_DrawFill(x+12, y+10,  6,  1, f|29);
+			V_DrawFill(x+11, y+ 9,  1,  1, f|29);
+			V_DrawFill(x+10, y+ 8,  1,  1, f|29);
 		}
 		V_DrawFill(x+12, y+ 5-offs,  6,  6, col);
 		V_DrawFill(x+11, y+ 6-offs,  1,  4, col);
@@ -1149,8 +1182,8 @@ static void ST_drawInput(void)
 		else
 		{
 			offs = 1;
-			col = hudinfo[HUD_INPUT].f|16;
-			V_DrawFill(x+ 5, y+17,  6,  1, hudinfo[HUD_INPUT].f|29);
+			col = f|16;
+			V_DrawFill(x+ 5, y+17,  6,  1, f|29);
 		}
 		V_DrawFill(x+ 5, y+12-offs,  6,  6, col);
 		V_DrawFill(x+ 6, y+11-offs,  4,  1, col);
@@ -1166,16 +1199,16 @@ static void ST_drawInput(void)
 	else\
 	{\
 		offs = 1;\
-		col = hudinfo[HUD_INPUT].f|16;\
-		V_DrawFill(x+16+(xoffs), y+9+(yoffs), 10, 1, hudinfo[HUD_INPUT].f|29);\
+		col = f|16;\
+		V_DrawFill(x+16+(xoffs), y+9+(yoffs), 10, 1, f|29);\
 	}\
 	V_DrawFill(x+16+(xoffs), y+(yoffs)-offs, 10, 10, col);\
-	V_DrawCharacter(x+16+1+(xoffs), y+1+(yoffs)-offs, hudinfo[HUD_INPUT].f|symb, false)
+	V_DrawCharacter(x+16+1+(xoffs), y+1+(yoffs)-offs, f|symb, false)
 
 	drawbutt( 4,-3, BT_JUMP, 'J');
 	drawbutt(15,-3, BT_SPIN, 'S');
 
-	V_DrawFill(x+16+4, y+8, 21, 10, hudinfo[HUD_INPUT].f|20); // sundial backing
+	V_DrawFill(x+16+4, y+8, 21, 10, f|20); // sundial backing
 	if (stplyr->mo)
 	{
 		UINT8 i, precision;
@@ -1195,7 +1228,7 @@ static void ST_drawInput(void)
 		{
 			V_DrawFill(x+16+14-(i*xcomp)/precision,
 				y+12-(i*ycomp)/precision,
-				1, 1, hudinfo[HUD_INPUT].f|16);
+				1, 1, f|16);
 		}
 
 		if (ycomp <= 0)
@@ -1212,7 +1245,7 @@ static void ST_drawInput(void)
 		if (stplyr->pflags & PF_AUTOBRAKE)
 		{
 			V_DrawThinString(x, y,
-				hudinfo[HUD_INPUT].f|
+				f|
 				((!stplyr->powers[pw_carry]
 				&& (stplyr->pflags & PF_APPLYAUTOBRAKE)
 				&& !(stplyr->cmd.sidemove || stplyr->cmd.forwardmove)
@@ -1225,22 +1258,22 @@ static void ST_drawInput(void)
 		switch (P_ControlStyle(stplyr))
 		{
 		case CS_LMAOGALOG:
-			V_DrawThinString(x, y, hudinfo[HUD_INPUT].f, "ANALOG");
+			V_DrawThinString(x, y, f, "ANALOG");
 			y -= 8;
 			break;
 
 		case CS_SIMPLE:
-			V_DrawThinString(x, y, hudinfo[HUD_INPUT].f, "AUTOMATIC");
+			V_DrawThinString(x, y, f, "AUTOMATIC");
 			y -= 8;
 			break;
 
 		case CS_STANDARD:
-			V_DrawThinString(x, y, hudinfo[HUD_INPUT].f, "MANUAL");
+			V_DrawThinString(x, y, f, "MANUAL");
 			y -= 8;
 			break;
 
 		case CS_LEGACY:
-			V_DrawThinString(x, y, hudinfo[HUD_INPUT].f, "STRAFE");
+			V_DrawThinString(x, y, f, "STRAFE");
 			y -= 8;
 			break;
 
@@ -1248,8 +1281,14 @@ static void ST_drawInput(void)
 			break;
 		}
 	}
-	if (!demosynced) // should always be last, so it doesn't push anything else around
-		V_DrawThinString(x, y, hudinfo[HUD_INPUT].f|((leveltime & 4) ? V_YELLOWMAP : V_REDMAP), "BAD DEMO!!");
+	if (!demosynced)
+	{
+		// should always be last, so it doesn't push anything else around
+		V_DrawThinString(x, y, f|((leveltime & 4) ? V_YELLOWMAP : V_REDMAP), "BAD DEMO!!");
+		y -= 8;
+	}
+
+	android_data.demo_inputdrawn = y;
 }
 
 static boolean lt_active = false;
@@ -2235,8 +2274,8 @@ static void ST_drawWeaponRing(powertype_t weapon, INT32 rwflag, INT32 wepflag, I
 static void ST_drawMatchHUD(void)
 {
 	char penaltystr[7];
-	const INT32 y = 176; // HUD_LIVES
-	INT32 offset = (BASEVIDWIDTH / 2) - (NUM_WEAPONS * 10) - 6;
+	const INT32 y = APK_ST_WEAPONS_Y;
+	INT32 offset = APK_ST_WEAPONS_X;
 
 	if (F_GetPromptHideHud(y))
 		return;
@@ -2261,12 +2300,13 @@ static void ST_drawMatchHUD(void)
 				ST_drawWeaponSelect(offset, y);
 		}
 
-		ST_drawWeaponRing(pw_automaticring, RW_AUTO, WEP_AUTO, offset + 20, y, autoring);
-		ST_drawWeaponRing(pw_bouncering, RW_BOUNCE, WEP_BOUNCE, offset + 40, y, bouncering);
-		ST_drawWeaponRing(pw_scatterring, RW_SCATTER, WEP_SCATTER, offset + 60, y, scatterring);
-		ST_drawWeaponRing(pw_grenadering, RW_GRENADE, WEP_GRENADE, offset + 80, y, grenadering);
-		ST_drawWeaponRing(pw_explosionring, RW_EXPLODE, WEP_EXPLODE, offset + 100, y, explosionring);
-		ST_drawWeaponRing(pw_railring, RW_RAIL, WEP_RAIL, offset + 120, y, railring);
+		INT32 android_weapon_xoffs = 1;
+		ST_drawWeaponRing(pw_automaticring, RW_AUTO, WEP_AUTO, offset + (APK_ST_WEAPONS_W * android_weapon_xoffs++), y, autoring);
+		ST_drawWeaponRing(pw_bouncering, RW_BOUNCE, WEP_BOUNCE, offset + (APK_ST_WEAPONS_W * android_weapon_xoffs++), y, bouncering);
+		ST_drawWeaponRing(pw_scatterring, RW_SCATTER, WEP_SCATTER, offset + (APK_ST_WEAPONS_W * android_weapon_xoffs++), y, scatterring);
+		ST_drawWeaponRing(pw_grenadering, RW_GRENADE, WEP_GRENADE, offset + (APK_ST_WEAPONS_W * android_weapon_xoffs++), y, grenadering);
+		ST_drawWeaponRing(pw_explosionring, RW_EXPLODE, WEP_EXPLODE, offset + (APK_ST_WEAPONS_W * android_weapon_xoffs++), y, explosionring);
+		ST_drawWeaponRing(pw_railring, RW_RAIL, WEP_RAIL, offset + (APK_ST_WEAPONS_W * android_weapon_xoffs++), y, railring);
 
 		if (stplyr->ammoremovaltimer && leveltime % 8 < 4)
 		{
@@ -2694,6 +2734,12 @@ static boolean drawstagetitle = false;
 //
 static void ST_overlayDrawer(void)
 {
+#ifdef TOUCHINPUTS
+    boolean drawtouchbuttons; // Draw touch screen buttons.
+	boolean drawtouchcontrols = touch_useinputs; // Movement controls, jump and spin, etc.
+	INT32 touchalphalevel;
+#endif
+
 	// hu_showscores = auto hide score/time/rings when tab rankings are shown
 	if (!(hu_showscores && (netgame || multiplayer)))
 	{
@@ -2748,6 +2794,10 @@ static void ST_overlayDrawer(void)
 
 			V_DrawScaledPatch(lvlttlx - 8, BASEVIDHEIGHT/2, flags, (countdown == 1 ? slidtime : slidgame));
 			V_DrawScaledPatch(BASEVIDWIDTH + 8 - lvlttlx, BASEVIDHEIGHT/2, flags, slidover);
+
+#ifdef TOUCHINPUTS
+			drawtouchcontrols = false;
+#endif
 		}
 	}
 
@@ -2844,7 +2894,39 @@ static void ST_overlayDrawer(void)
 	if (!hu_showscores && (netgame || multiplayer) && LUA_HudEnabled(hud_textspectator))
 		ST_drawTextHUD();
 
-	if ((cv_showinput.value && !players[displayplayer].spectator) || (modeattacking && !(demoplayback && hu_showscores)))
+	// Bitten: thx touchinputs making shit a pain in the ass
+	android_data.demo_inputdrawn = 0;
+
+#ifdef TOUCHINPUTS
+	if (demoplayback || android_data.prompt_blockcontrols)
+		drawtouchcontrols = false;
+
+	if (splitscreen && stplyr == &players[secondarydisplayplayer])
+		drawtouchbuttons = false;
+	else if (M_IsOnTouchOptions())
+	{
+		drawtouchbuttons = true;
+		touchalphalevel = cv_touchtrans.value;
+	}
+	else
+	{
+		drawtouchbuttons = TS_CanDrawButtons();
+		touchalphalevel = min(cv_touchtrans.value, st_translucency);
+	}
+
+	if (drawtouchbuttons)
+	{
+		TS_DrawControls(touchcontrols, drawtouchcontrols && (stplyr == &players[consoleplayer]), touchalphalevel);
+		if (modeattacking && demoplayback)
+			ST_drawInput();
+	}
+	else
+#endif
+	if ((cv_showinput.value && !players[displayplayer].spectator) || (modeattacking && !(demoplayback && hu_showscores)
+#ifdef TOUCHINPUTS
+		&& (!drawtouchbuttons)
+#endif
+	))
 		ST_drawInput();
 
 	ST_drawDebugInfo();

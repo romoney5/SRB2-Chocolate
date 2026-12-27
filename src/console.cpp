@@ -112,7 +112,13 @@ static CV_PossibleValue_t speed_cons_t[] = {{1, "MIN"}, {100, "MAX"}, {0, NULL}}
 static consvar_t cons_speed = CVAR_INIT ("con_speed", "8", CV_SAVE, speed_cons_t, NULL);
 
 // percentage of screen height to use for console
-static consvar_t cons_height = CVAR_INIT ("con_height", "50", CV_SAVE, CV_Unsigned, NULL);
+static consvar_t cons_height = CVAR_INIT ("con_height",
+#ifdef TOUCHINPUTS
+	"40"
+#else
+	"50"
+#endif
+	, CV_SAVE, CV_Unsigned, NULL);
 
 static CV_PossibleValue_t backpic_cons_t[] = {{0, "translucent"}, {1, "picture"}, {0, NULL}};
 // whether to use console background picture, or translucent mode
@@ -151,7 +157,12 @@ static CV_PossibleValue_t animationstyle_cons_t[] = {
 };
 static consvar_t cons_animationstyle = CVAR_INIT("con_animationstyle", "Cubic Out", CV_SAVE | CV_CLIENT, animationstyle_cons_t, NULL);
 
+
 static void CON_Print(char *msg);
+
+#ifdef VIRTUAL_KEYBOARD
+static void CON_ScreenKeyboardInput(char *text, size_t length);
+#endif
 
 // Clear console text buffer
 //
@@ -190,6 +201,11 @@ void CON_ToggleOff(void)
 
 	I_UpdateMouseGrab();
 
+#ifdef VIRTUAL_KEYBOARD
+	if (I_KeyboardOnScreen())
+		I_CloseScreenKeyboard();
+#endif
+
 	Unlock_state();
 }
 
@@ -202,6 +218,34 @@ boolean CON_Ready(void)
 	}
 	Unlock_state();
 	return ready;
+}
+
+boolean CON_Allowed(void)
+{
+	return (!modeattacking && !metalrecording && !marathonmode && !chat_on);
+}
+
+void CON_Toggle(void)
+{
+	consoletoggle = true;
+	console_on = !console_on;
+	I_SetTextInputMode(console_on); // inverse, since this is changed next tic.
+
+#ifdef VIRTUAL_KEYBOARD
+	if (!console_on)
+	{
+		if (I_KeyboardOnScreen())
+			I_CloseScreenKeyboard();
+	}
+	else if (!I_KeyboardOnScreen())
+	{
+		// Show the virtual keyboard
+		I_ShowVirtualKeyboard(NULL, 0);
+		I_SetVirtualKeyboardCallback(CON_ScreenKeyboardInput);
+	}
+#endif
+
+	CON_ClearHUD();
 }
 
 static char *bindtable[NUMINPUTS];
@@ -545,11 +589,7 @@ boolean CON_Responder(event_t *ev)
 
 		if ((key == gamecontrol[GC_CONSOLE][0] || key == gamecontrol[GC_CONSOLE][1]) && !shiftdown)
 		{
-			consoletoggle = true;
-			console_on = !console_on;
-			I_SetTextInputMode(console_on); // inverse, since this is changed next tic.
-
-			CON_ClearHUD();
+			CON_Toggle();
 
 			return true;
 		}
@@ -569,11 +609,7 @@ boolean CON_Responder(event_t *ev)
 		// escape key toggle off console
 		if (key == KEY_ESCAPE && console_on)
 		{
-			consoletoggle = true;
-			console_on = false;
-			I_SetTextInputMode(console_on);
-
-			CON_ClearHUD();
+			CON_ToggleOff();
 
 			return true;
 		}
@@ -838,6 +874,21 @@ boolean CON_Responder(event_t *ev)
 	return true;
 }
 
+#ifdef VIRTUAL_KEYBOARD
+static void CON_ScreenKeyboardInput(char *text, size_t length)
+{
+	if (!consoletoggle && console_on)
+	{
+		Selection_Delete();
+
+		console_input.insert(console_input_cursor.first, text);
+
+		console_input_cursor.first += length;
+		console_input_cursor.second = console_input_cursor.first;
+	}
+}
+#endif
+
 // Outputs text into the console log
 static void CON_Print(char *msg)
 {
@@ -922,7 +973,8 @@ void CONS_Printf(const char *fmt, ...)
 		txt = (char *)malloc(8192);
 
 	va_start(argptr, fmt);
-	vsprintf(txt, fmt, argptr);
+	//vsprintf(txt, fmt, argptr);
+	M_vsnprintf(txt, 8192, fmt, argptr);
 	va_end(argptr);
 
 	// echo console prints to log file
@@ -943,7 +995,7 @@ void CONS_Printf(const char *fmt, ...)
 	Unlock_state();
 
 	// if not in display loop, force screen update
-	if (refresh)
+	if (refresh && !I_AppOnBackground())
 	{
 		CON_Drawer(); // here we display the console text
 		I_FinishUpdate(); // page flip or blit buffer
@@ -959,7 +1011,8 @@ void CONS_Alert(alerttype_t level, const char *fmt, ...)
 		txt = (char *)malloc(8192);
 
 	va_start(argptr, fmt);
-	vsprintf(txt, fmt, argptr);
+	//vsprintf(txt, fmt, argptr);
+	M_vsnprintf(txt, 8192, fmt, argptr);
 	va_end(argptr);
 
 	// romoney5: only display the color in the in-game console,
@@ -1000,7 +1053,8 @@ void CONS_Debug(INT32 debugflags, const char *fmt, ...)
 		txt = (char *)malloc(8192);
 
 	va_start(argptr, fmt);
-	vsprintf(txt, fmt, argptr);
+	//vsprintf(txt, fmt, argptr);
+	M_vsnprintf(txt, 8192, fmt, argptr);
 	va_end(argptr);
 
 	// Again I am lazy, oh well
@@ -1135,6 +1189,12 @@ static void CON_DrawConsole(void)
 		console_animation -= delta * cons_speed.value / 72;
 
 	console_animation = std::clamp(console_animation, 0, FRACUNIT);
+
+#ifdef VIRTUAL_KEYBOARD
+	// Close the console if the screen keyboard is not visible
+	if (console_on && !I_KeyboardOnScreen())
+		CON_Toggle();
+#endif
 
 	if (console_animation > 0.f)
 	{

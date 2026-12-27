@@ -58,7 +58,7 @@
 
 #ifdef HAVE_SDL
 #include "sdl/hwsym_sdl.h"
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 #ifndef _LARGEFILE64_SOURCE
 typedef off_t off64_t;
 #endif
@@ -103,6 +103,9 @@ typedef off_t off64_t;
   // See hardware/hw_draw.c for a similar check to this one.
  #endif
 #endif
+
+// Android
+#include "android/apk_main.h"
 
 static CV_PossibleValue_t screenshot_cons_t[] = {{0, "Default"}, {1, "HOME"}, {2, "SRB2"}, {3, "CUSTOM"}, {0, NULL}};
 consvar_t cv_screenshot_option = CVAR_INIT ("screenshot_option", "Default", CV_SAVE|CV_CALL, screenshot_cons_t, Screenshot_option_Onchange);
@@ -458,7 +461,6 @@ boolean FIL_CheckExtension(const char *in)
 }
 
 
-
 // ==========================================================================
 //                              SCREENSHOTS
 // ==========================================================================
@@ -547,7 +549,12 @@ static void M_PNGhdr(png_structp png_ptr, png_infop png_info_ptr, PNG_CONST png_
 	}
 	else
 	{
-		png_set_IHDR(png_ptr, png_info_ptr, width, height, 8, PNG_COLOR_TYPE_RGB,
+		png_set_IHDR(png_ptr, png_info_ptr, width, height, 8,
+#ifdef SCREENSHOT_USE_RGBA
+		PNG_COLOR_TYPE_RGBA,
+#else
+		PNG_COLOR_TYPE_RGB,
+#endif
 		 png_interlace, PNG_COMPRESSION_TYPE_BASE, PNG_FILTER_TYPE_BASE);
 		png_write_info_before_PLTE(png_ptr, png_info_ptr);
 		png_set_compression_strategy(png_ptr, Z_FILTERED);
@@ -1641,7 +1648,7 @@ char *va(const char *format, ...)
 	static char string[1024];
 
 	va_start(argptr, format);
-	vsnprintf(string, 1024, format, argptr);
+	M_vsnprintf(string, 1024, format, argptr);
 	va_end(argptr);
 
 	return string;

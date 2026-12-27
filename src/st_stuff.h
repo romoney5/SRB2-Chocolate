@@ -18,6 +18,7 @@
 #include "d_event.h"
 #include "d_player.h"
 #include "r_defs.h"
+#include "g_input.h"
 
 //
 // STATUS BAR
@@ -118,9 +119,10 @@ typedef enum
 	HUD_HUNTPICS,
 	HUD_POWERUPS,
 
+	ANDROID_HUD_LIVES,
+
 	NUMHUDITEMS
 } hudnum_t;
-
 extern hudinfo_t hudinfo[NUMHUDITEMS];
 
 extern UINT16 objectsdrawn;

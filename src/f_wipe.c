@@ -202,7 +202,8 @@ void F_WipeStageTitle(void)
 	&& G_IsTitleCardAvailable())
 	{
 		ST_runTitleCard();
-		ST_drawWipeTitleCard();
+		if (!I_AppOnBackground())
+			ST_drawWipeTitleCard();
 	}
 }
 
@@ -580,6 +581,13 @@ void F_RunWipe(UINT8 wipetype, boolean drawMenu)
 			continue;
 		}
 
+		if (I_AppOnBackground())
+		{
+			if (wipestyle == WIPESTYLE_COLORMAP)
+				F_WipeStageTitle();
+			goto skipframe;
+		}
+
 		// Wipe styles
 		if (wipestyle == WIPESTYLE_COLORMAP)
 		{
@@ -615,9 +623,8 @@ void F_RunWipe(UINT8 wipetype, boolean drawMenu)
 		}
 
 		I_OsPolling();
-		I_UpdateNoBlit();
 
-		if (drawMenu)
+		if (drawMenu && !I_AppOnBackground())
 		{
 			I_lock_mutex(&m_menu_mutex);
 			M_Drawer(); // menu is drawn even on top of wipes
@@ -626,6 +633,7 @@ void F_RunWipe(UINT8 wipetype, boolean drawMenu)
 
 		I_FinishUpdate(); // page flip or blit buffer
 
+skipframe:
 		if (moviemode)
 			M_SaveFrame();
 

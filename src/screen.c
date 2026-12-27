@@ -46,6 +46,13 @@
 
 #include "lua_hud.h" // LUA_HudEnabled
 
+// Android
+#include "android/apk_main.h"
+#include "android/apk_nativescreenres.h"
+#ifdef TOUCHINPUTS
+#include "ts_main.h" // touchfingers, NUMTOUCHFINGERS
+#endif
+
 // --------------------------------------------
 // assembly or c drawer routines for 8bpp/16bpp
 // --------------------------------------------
@@ -330,6 +337,11 @@ void SCR_CheckDefaultMode(void)
 {
 	INT32 scr_forcex, scr_forcey; // resolution asked from the cmd-line
 
+#ifdef NATIVESCREENRES
+	// Android
+	android_data.scr_startupmodeset = true;
+#endif
+
 	if (dedicated)
 		return;
 
@@ -341,6 +353,11 @@ void SCR_CheckDefaultMode(void)
 
 	if (M_CheckParm("-height") && M_IsNextParm())
 		scr_forcey = atoi(M_GetNextParm());
+
+#ifdef NATIVESCREENRES
+	if (cv_nativeres.value)
+		SCR_CheckNativeMode();
+#endif
 
 	if (scr_forcex && scr_forcey)
 	{
@@ -419,6 +436,10 @@ void SCR_ChangeFullscreen(void)
 			height = cv_scr_height_w.value;
 		}
 
+#ifdef NATIVESCREENRES
+		if (!cv_nativeres.value)
+		{
+#endif
 		if (!SCR_IsValidResolution(width, height))
 		{
 			CONS_Alert(CONS_WARNING, "Invalid resolution given, defaulting to base resolution\n");
@@ -427,6 +448,9 @@ void SCR_ChangeFullscreen(void)
 		}
 
 		SCR_ChangeResolution(width, height);
+#ifdef NATIVESCREENRES
+		}
+#endif
 	}
 #endif
 }
@@ -444,6 +468,7 @@ void SCR_ChangeRenderer(void)
 			CONS_Alert(CONS_ERROR, "OpenGL rendering was disabled!\n");
 		else
 			CONS_Alert(CONS_ERROR, "OpenGL never loaded\n");
+		android_data.renderer_switcherror = (!M_CheckParm("-nogl"));
 		return;
 	}
 

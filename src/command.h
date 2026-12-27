@@ -129,6 +129,8 @@ typedef enum
 	CV_ALLOWLUA = 4096,/* Let this be called from Lua */
 	CV_CLIENT = 8192,
 	CV_LUAVAR = 16384,
+	// ANDROID
+	APK_CV_SLIDER_SAFE = 32768, // This CVar is safe to use with a slider being changed by a touch screen.
 } cvflags_t;
 
 typedef struct CV_PossibleValue_s

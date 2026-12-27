@@ -79,10 +79,17 @@ extern consvar_t cv_glcoronas;
 extern consvar_t cv_glcoronasize;
 #endif
 
+// Android
+extern consvar_t cv_usemodelpack, cv_modelpack;
+
 extern consvar_t cv_glshaders, cv_glallowshaders;
 extern consvar_t cv_glmodels;
 extern consvar_t cv_glmodelinterpolation;
 extern consvar_t cv_glmodellighting;
+#ifdef HAVE_GL_FRAMEBUFFER
+// Android
+extern consvar_t cv_glframebuffer, cv_glrenderbufferdepth;
+#endif
 extern consvar_t cv_glfiltermode;
 extern consvar_t cv_glanisotropicmode;
 extern consvar_t cv_glsolvetjoin;
@@ -126,5 +133,8 @@ extern boolean gl_maploaded;
 extern boolean gl_maptexturesloaded;
 extern boolean gl_sessioncommandsadded;
 extern boolean gl_shadersavailable;
+
+// Android
+extern boolean gl_powersoftwo;
 
 #endif

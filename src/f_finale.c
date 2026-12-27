@@ -44,6 +44,10 @@
 #include "lua_hud.h"
 #include "lua_hook.h"
 
+// Android
+#include "android/apk_main.h" // android_data
+#include "ts_main.h" // touchfingers
+
 // Stage of animation:
 // 0 = text, 1 = art screen
 INT32 finalecount;
@@ -831,9 +835,27 @@ void F_IntroDrawer(void)
 	else if (intro_scenenum == 1 && intro_curtime < 5*TICRATE)
 	{
 		INT32 trans = intro_curtime + 10 - (5*TICRATE);
+		INT32 input = inputmethod;
+		const char *skiptext;
+
 		if (trans < 0)
 			trans = 0;
-		V_DrawRightAlignedString(BASEVIDWIDTH-4, BASEVIDHEIGHT-12, V_ALLOWLOWERCASE|(trans<<V_ALPHASHIFT), "\x86""Press ""\x82""ENTER""\x86"" to skip...");
+
+		if (I_OnTVDevice())
+			input = INPUTMETHOD_TVREMOTE;
+		else if (I_OnMobileSystem())
+			input = INPUTMETHOD_TOUCH;
+
+		if (input == INPUTMETHOD_TOUCH)
+			skiptext = "\x82""Tap anywhere""\x86"" to skip...";
+		else if (input == INPUTMETHOD_JOYSTICK)
+			skiptext = va("\x86""Push ""\x82""%s""\x86"" to skip...", G_KeyNumToName(KEY_JOY1));
+		else if (input == INPUTMETHOD_TVREMOTE)
+			skiptext = "\x86""Push ""\x82""Center""\x86"" to skip...";
+		else
+			skiptext = "\x86""Press ""\x82""ENTER""\x86"" to skip...";
+
+		V_DrawRightAlignedString(BASEVIDWIDTH-4, BASEVIDHEIGHT-12, V_ALLOWLOWERCASE|(trans<<V_ALPHASHIFT), skiptext);
 	}
 
 	V_DrawString(cx, cy, V_ALLOWLOWERCASE, cutscene_disptext);
@@ -918,14 +940,18 @@ void F_IntroTicker(void)
 					lasttime = nowtime;
 
 					I_OsPolling();
-					I_UpdateNoBlit();
-					I_lock_mutex(&m_menu_mutex);
-					M_Drawer(); // menu is drawn even on top of wipes
-					I_unlock_mutex(m_menu_mutex);
-					I_FinishUpdate(); // Update the screen with the image Tails 06-19-2001
 
-					if (moviemode) // make sure we save frames for the white hold too
-						M_SaveFrame();
+					if (!I_AppOnBackground())
+					{
+						I_UpdateNoBlit();
+						I_lock_mutex(&m_menu_mutex);
+						M_Drawer(); // menu is drawn even on top of wipes
+						I_unlock_mutex(m_menu_mutex);
+						I_FinishUpdate(); // Update the screen with the image Tails 06-19-2001
+
+						if (moviemode) // make sure we save frames for the white hold too
+							M_SaveFrame();
+					}
 				}
 			}
 
@@ -985,43 +1011,56 @@ boolean F_IntroResponder(event_t *event)
 {
 	INT32 key = event->key;
 
-	// remap virtual keys (mouse & joystick buttons)
-	switch (key)
+	if (event->type == ev_keydown)
 	{
-		case KEY_MOUSE1:
-			key = KEY_ENTER;
-			break;
-		case KEY_MOUSE1 + 1:
-			key = KEY_BACKSPACE;
-			break;
-		case KEY_JOY1:
-		case KEY_JOY1 + 2:
-			key = KEY_ENTER;
-			break;
-		case KEY_JOY1 + 3:
-			key = 'n';
-			break;
-		case KEY_JOY1 + 1:
-			key = KEY_BACKSPACE;
-			break;
-		case KEY_HAT1:
-			key = KEY_UPARROW;
-			break;
-		case KEY_HAT1 + 1:
-			key = KEY_DOWNARROW;
-			break;
-		case KEY_HAT1 + 2:
-			key = KEY_LEFTARROW;
-			break;
-		case KEY_HAT1 + 3:
-			key = KEY_RIGHTARROW;
-			break;
+		// remap virtual keys (mouse & joystick buttons)
+		switch (key)
+		{
+			case KEY_MOUSE1:
+				key = KEY_ENTER;
+				break;
+			case KEY_MOUSE1 + 1:
+				key = KEY_BACKSPACE;
+				break;
+			case KEY_JOY1:
+			case KEY_JOY1 + 2:
+			case KEY_REMOTECENTER:
+				key = KEY_ENTER;
+				break;
+			case KEY_JOY1 + 3:
+				key = 'n';
+				break;
+			case KEY_JOY1 + 1:
+			case KEY_REMOTEBACK:
+				key = KEY_BACKSPACE;
+				break;
+			case KEY_HAT1:
+			case KEY_REMOTEUP:
+				key = KEY_UPARROW;
+				break;
+			case KEY_HAT1 + 1:
+			case KEY_REMOTEDOWN:
+				key = KEY_DOWNARROW;
+				break;
+			case KEY_HAT1 + 2:
+			case KEY_REMOTELEFT:
+				key = KEY_LEFTARROW;
+				break;
+			case KEY_HAT1 + 3:
+			case KEY_REMOTERIGHT:
+				key = KEY_RIGHTARROW;
+				break;
+		}
+
+		if (event->type != ev_keydown && key != 301)
+			return false;
+
+		if (key != 27 && key != KEY_ENTER && key != KEY_SPACE && key != KEY_BACKSPACE)
+			return false;
+
+		G_DetectInputMethod(event->key);
 	}
-
-	if (event->type != ev_keydown && key != 301)
-		return false;
-
-	if (key != 27 && key != KEY_ENTER && key != KEY_SPACE && key != KEY_BACKSPACE)
+	else if (event->type != ev_touchdown)
 		return false;
 
 	if (keypressed)
@@ -1433,10 +1472,34 @@ boolean F_CreditResponder(event_t *event)
 	if (!(serverGamedata->timesBeaten) && !(netgame || multiplayer) && !cv_debug)
 		return false;
 
-	if (event->type != ev_keydown)
-		return false;
+	// remap virtual keys (mouse & joystick buttons)
+	if (event->type == ev_keydown)
+	{
+		switch (key)
+		{
+			case KEY_MOUSE1:
+				key = KEY_ENTER;
+				break;
+			case KEY_MOUSE1 + 1:
+				key = KEY_BACKSPACE;
+				break;
+			case KEY_JOY1:
+			case KEY_JOY1 + 2:
+			case KEY_REMOTECENTER:
+				key = KEY_ENTER;
+				break;
+			case KEY_JOY1 + 1:
+			case KEY_REMOTEBACK:
+				key = KEY_BACKSPACE;
+				break;
+		}
 
-	if (key != KEY_ESCAPE && key != KEY_ENTER && key != KEY_SPACE && key != KEY_BACKSPACE)
+		if (key != KEY_ESCAPE && key != KEY_ENTER && key != KEY_SPACE && key != KEY_BACKSPACE)
+			return false;
+
+		G_DetectControlMethod(event->key);
+	}
+	else if (event->type != ev_touchdown)
 		return false;
 
 	if (keypressed)
@@ -3358,6 +3421,15 @@ void F_TitleScreenDrawer(void)
 				}
 			}
 
+#ifdef TOUCHINPUTS
+			if (touchscreenavailable && (gamestate == GS_TITLESCREEN) && !(menuactive || CON_Ready()))
+			{
+				INT32 time = finalecount - 45;
+				if (time >= 0)
+					APK_HU_DrawTapAnywhere((tic_t)time, 0);
+			}
+#endif
+
 #undef CHARSTART
 #undef SONICSTART
 #undef SONICIDLE
@@ -3869,20 +3941,26 @@ boolean F_ContinueResponder(event_t *event)
 
 	if (timetonext >= 21*TICRATE/2)
 		return false;
-	if (event->type != ev_keydown)
+
+	if (!(event->type == ev_keydown || event->type == ev_touchdown))
 		return false;
 
 	// remap virtual keys (mouse & joystick buttons)
-	switch (key)
+	if (event->type == ev_keydown)
 	{
-		case KEY_ENTER:
-		case KEY_SPACE:
-		case KEY_MOUSE1:
-		case KEY_JOY1:
-		case KEY_JOY1 + 2:
-			break;
-		default:
-			return false;
+		switch (key)
+		{
+			case KEY_ENTER:
+			case KEY_SPACE:
+			case KEY_MOUSE1:
+			case KEY_JOY1:
+			case KEY_JOY1 + 2:
+			case KEY_REMOTECENTER:
+				break;
+			default:
+				return false;
+		}
+		G_DetectControlMethod(key);
 	}
 
 	keypressed = true;
@@ -4160,6 +4238,8 @@ static fixed_t F_GetPromptHideHudBound(void)
 	boxh *= vid.dup;
 	boxh = (boxh * 4) + (boxh/2)*5; // 4 lines of space plus gaps between and some leeway
 
+	android_data.prompt_hidehudbound = (0 - boxh);
+
 	// return a coordinate to check
 	// if negative: don't show hud elements below this coordinate (visually)
 	// if positive: don't show hud elements above this coordinate (visually)
@@ -4292,6 +4372,8 @@ void F_EndTextPrompt(boolean forceexec, boolean noexec)
 		if (promptmo && promptmo->player && promptblockcontrols)
 			promptmo->reactiontime = TICRATE/4; // prevent jumping right away // \todo account freeze realtime for this)
 		// \todo reset frozen realtime?
+
+		android_data.prompt_blockcontrols = false;
 	}
 
 	// \todo net safety, maybe loop all player thinkers?
@@ -4379,9 +4461,15 @@ void F_StartTextPrompt(INT32 promptnum, INT32 pagenum, mobj_t *mo, UINT16 postex
 				}
 			}
 		}
+
+#ifdef TOUCHINPUTS
+		G_ResetInputs();
+#endif
 	}
 	else
 		F_EndTextPrompt(true, false); // run the post-effects immediately
+
+	android_data.prompt_blockcontrols = promptblockcontrols;
 }
 
 static boolean F_GetTextPromptTutorialTag(char *tag, INT32 length)

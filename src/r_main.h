@@ -140,6 +140,8 @@ extern boolean r_renderthings;
 // Called by startup code.
 void R_Init(void);
 
+angle_t R_GetLocalViewRollAngle(player_t *player);
+
 void R_CheckViewMorph(void);
 void R_ApplyViewMorph(void);
 
@@ -151,6 +153,7 @@ void R_SetViewSize(void);
 void R_ExecuteSetViewSize(void);
 
 fixed_t R_GetPlayerFov(player_t *player);
+fixed_t R_AdjustFOV(fixed_t ftan);
 
 void R_SetupFrame(player_t *player);
 void R_SkyboxFrame(player_t *player);

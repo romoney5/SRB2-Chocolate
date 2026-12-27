@@ -17,6 +17,7 @@
 /// \file
 /// \brief Main program, simply calls D_SRB2Main and D_SRB2Loop, the high level loop.
 
+#if !defined(__ANDROID__)
 #include "../doomdef.h"
 #include "../m_argv.h"
 #include "../d_main.h"
@@ -186,9 +187,6 @@ int main(int argc, char **argv)
 #endif
 #endif
 
-	// disable text input right off the bat, since we don't need it at the start.
-	I_SetTextInputMode(false);
-
 #ifdef LOGMESSAGES
 	if (!M_CheckParm("-nolog"))
 		InitLogging();
@@ -234,4 +232,5 @@ int main(int argc, char **argv)
 	// return to OS
 	return 0;
 }
+#endif
 #endif

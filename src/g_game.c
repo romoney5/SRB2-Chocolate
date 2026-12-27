@@ -55,6 +55,12 @@
 #include "lua_banpyura.h"
 #include "lua_libs.h"
 
+// Android
+#ifdef TOUCHINPUTS
+#include "ts_main.h"
+#endif
+#include "android/apk_main.h"
+
 gameaction_t gameaction;
 gamestate_t gamestate = GS_NULL;
 UINT8 ultimatemode = false;
@@ -248,12 +254,6 @@ INT32 cheats; //for multiplayer cheat commands
 
 tic_t hidetime;
 
-typedef struct joystickvector2_s
-{
-	INT32 xaxis;
-	INT32 yaxis;
-} joystickvector2_t;
-
 boolean precache = true; // if true, load all graphics at start
 
 INT16 prevmap, nextmap;
@@ -298,11 +298,11 @@ consvar_t cv_chattime = CVAR_INIT ("chattime", "8", CV_SAVE, chattime_cons_t, NU
 
 // chatwidth
 static CV_PossibleValue_t chatwidth_cons_t[] = {{64, "MIN"}, {300, "MAX"}, {0, NULL}};
-consvar_t cv_chatwidth = CVAR_INIT ("chatwidth", "150", CV_SAVE, chatwidth_cons_t, NULL);
+consvar_t cv_chatwidth = CVAR_INIT ("chatwidth", "150", CV_SAVE|APK_CV_SLIDER_SAFE, chatwidth_cons_t, NULL);
 
 // chatheight
 static CV_PossibleValue_t chatheight_cons_t[] = {{6, "MIN"}, {22, "MAX"}, {0, NULL}};
-consvar_t cv_chatheight= CVAR_INIT ("chatheight", "8", CV_SAVE, chatheight_cons_t, NULL);
+consvar_t cv_chatheight= CVAR_INIT ("chatheight", "8", CV_SAVE|APK_CV_SLIDER_SAFE, chatheight_cons_t, NULL);
 
 // chat notifications (do you want to hear beeps? I'd understand if you didn't.)
 consvar_t cv_chatnotifications= CVAR_INIT ("chatnotifications", "On", CV_SAVE, CV_OnOff, NULL);
@@ -1040,44 +1040,59 @@ INT32 Joy2Axis(joyaxis_e axissel)
 	return retaxis;
 }
 
-
 #define PlayerJoyAxis(p, ax) ((p) == 1 ? JoyAxis(ax) : Joy2Axis(ax))
+
+// Get the gamepad style from a player
+static INT32 G_GamepadStyleForPlayer(UINT8 splitnum)
+{
+	if (splitnum == 1)
+		return Joystick2.bGamepadStyle;
+	else
+		return Joystick.bGamepadStyle;
+}
+
+// Get the deadzone value from a player
+static fixed_t G_DeadZoneForPlayer(UINT8 splitnum)
+{
+	if (splitnum == 1)
+		return cv_deadzone2.value;
+	else
+		return cv_deadzone.value;
+}
+
+// Get the actual sensible radial value for a joystick axis when accounting for a deadzone
+static void G_HandleVectorDeadZone(joystickvector2_t *joystickvector, fixed_t deadZone)
+{
+	// prevent division by zero
+	deadZone = min(deadZone, FRACUNIT - FRACUNIT / 100);
+
+	// Get the total magnitude of the 2 axes
+	double magnitude = sqrt(pow(joystickvector->xaxis, 2.f) + pow(joystickvector->yaxis, 2.f)) / (double)JOYAXISRANGE;
+	double angle = atan2(joystickvector->yaxis, joystickvector->xaxis);
+	// Apply the deadzone to the magnitude to give a correct value between 0 and JOYAXISRANGE
+	double normalizedMagnitude = max((magnitude - FixedToDouble(deadZone)) / (1.f - FixedToDouble(deadZone)), 0.f);
+	normalizedMagnitude *= JOYAXISRANGE;
+
+	// Apply the deadzone to the xy axes
+	joystickvector->xaxis = cos(angle) * normalizedMagnitude;
+	joystickvector->yaxis = sin(angle) * normalizedMagnitude;
+
+	// Cap the values so they don't go above the correct maximum
+	joystickvector->xaxis = min(joystickvector->xaxis, JOYAXISRANGE);
+	joystickvector->xaxis = max(joystickvector->xaxis, -JOYAXISRANGE);
+	joystickvector->yaxis = min(joystickvector->yaxis, JOYAXISRANGE);
+	joystickvector->yaxis = max(joystickvector->yaxis, -JOYAXISRANGE);
+}
 
 // Get the actual sensible radial value for a joystick axis when accounting for a deadzone
 static void G_HandleAxisDeadZone(UINT8 splitnum, joystickvector2_t *joystickvector)
 {
-	INT32 gamepadStyle = Joystick.bGamepadStyle;
-	fixed_t deadZone = cv_deadzone.value;
-
-	if (splitnum == 1)
-	{
-		gamepadStyle = Joystick2.bGamepadStyle;
-		deadZone = cv_deadzone2.value;
-	}
-
-	// prevent division by zero
-	deadZone = min(deadZone, FRACUNIT - FRACUNIT / 100);
+	INT32 gamepadStyle = G_GamepadStyleForPlayer(splitnum);
+	fixed_t deadZone = G_DeadZoneForPlayer(splitnum);
 
 	// When gamepadstyle is "true" the values are just -1, 0, or 1. This is done in the interface code.
 	if (!gamepadStyle)
-	{
-		// Get the total magnitude of the 2 axes
-		double magnitude = sqrt(pow(joystickvector->xaxis, 2.f) + pow(joystickvector->yaxis, 2.f)) / (double)JOYAXISRANGE;
-		double angle = atan2(joystickvector->yaxis, joystickvector->xaxis);
-		// Apply the deadzone to the magnitude to give a correct value between 0 and JOYAXISRANGE
-		double normalizedMagnitude = max((magnitude - FixedToDouble(deadZone)) / (1.f - FixedToDouble(deadZone)), 0.f);
-		normalizedMagnitude *= JOYAXISRANGE;
-
-		// Apply the deadzone to the xy axes
-		joystickvector->xaxis = cos(angle) * normalizedMagnitude;
-		joystickvector->yaxis = sin(angle) * normalizedMagnitude;
-
-		// Cap the values so they don't go above the correct maximum
-		joystickvector->xaxis = min(joystickvector->xaxis, JOYAXISRANGE);
-		joystickvector->xaxis = max(joystickvector->xaxis, -JOYAXISRANGE);
-		joystickvector->yaxis = min(joystickvector->yaxis, JOYAXISRANGE);
-		joystickvector->yaxis = max(joystickvector->yaxis, -JOYAXISRANGE);
-	}
+		G_HandleVectorDeadZone(joystickvector, deadZone);
 }
 
 //
@@ -1104,7 +1119,8 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 	boolean forcefullinput = false;
 	INT32 tspeed, forward, side, axis, strafeaxis, moveaxis, turnaxis, lookaxis, i;
 
-	joystickvector2_t movejoystickvector, lookjoystickvector;
+	// Android: modified for better vector controlling
+	joystickvector2_t *movejoystickvector, *lookjoystickvector;
 
 	const INT32 speed = 1;
 	// these ones used for multiple conditions
@@ -1191,6 +1207,18 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 	movefkey = PLAYERINPUTDOWN(ssplayer, GC_FORWARD);
 	movebkey = PLAYERINPUTDOWN(ssplayer, GC_BACKWARD);
 
+#ifdef TOUCHINPUTS
+	if (ssplayer == 1)
+	{
+		straferkey = (straferkey || PLAYERINPUTDOWN(ssplayer, GC_DPADUR) || PLAYERINPUTDOWN(ssplayer, GC_DPADDR));
+		strafelkey = (strafelkey || PLAYERINPUTDOWN(ssplayer, GC_DPADUL) || PLAYERINPUTDOWN(ssplayer, GC_DPADDL));
+		movefkey = (movefkey || PLAYERINPUTDOWN(ssplayer, GC_DPADUL) || PLAYERINPUTDOWN(ssplayer, GC_DPADUR));
+		movebkey = (movebkey || PLAYERINPUTDOWN(ssplayer, GC_DPADDL) || PLAYERINPUTDOWN(ssplayer, GC_DPADDR));
+	}
+#endif
+	movejoystickvector = &android_joystickmovevectors[forplayer];
+	lookjoystickvector = &android_joysticklookvectors[forplayer];
+
 	if (strafeisturn)
 	{
 		turnright |= straferkey;
@@ -1214,14 +1242,14 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 	if (strafeisturn)
 		turnaxis += PlayerJoyAxis(ssplayer, JA_STRAFE);
 	lookaxis = PlayerJoyAxis(ssplayer, JA_LOOK);
-	lookjoystickvector.xaxis = turnaxis;
-	lookjoystickvector.yaxis = lookaxis;
-	G_HandleAxisDeadZone(forplayer, &lookjoystickvector);
+	lookjoystickvector->xaxis = turnaxis;
+	lookjoystickvector->yaxis = lookaxis;
+	G_HandleAxisDeadZone(forplayer, lookjoystickvector);
 
-	if (gamepadjoystickmove && lookjoystickvector.xaxis != 0)
+	if (gamepadjoystickmove && lookjoystickvector->xaxis != 0)
 	{
-		turnright = turnright || (lookjoystickvector.xaxis > 0);
-		turnleft = turnleft || (lookjoystickvector.xaxis < 0);
+		turnright = turnright || (lookjoystickvector->xaxis > 0);
+		turnleft = turnleft || (lookjoystickvector->xaxis < 0);
 	}
 	forward = side = 0;
 
@@ -1261,10 +1289,10 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 		if (turnleft)
 			side -= sidemove[speed];
 
-		if (analogjoystickmove && lookjoystickvector.xaxis != 0)
+		if (analogjoystickmove && lookjoystickvector->xaxis != 0)
 		{
 			// JOYAXISRANGE is supposed to be 1023 (divide by 1024)
-			side += ((lookjoystickvector.xaxis * sidemove[1]) >> 10);
+			side += ((lookjoystickvector->xaxis * sidemove[1]) >> 10);
 		}
 	}
 	else if (controlstyle == CS_LMAOGALOG) // Analog
@@ -1282,10 +1310,10 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 		else if (turnleft)
 			cmd->angleturn = (INT16)(cmd->angleturn + ((angleturn[tspeed] * turnmultiplier)>>FRACBITS));
 
-		if (analogjoystickmove && lookjoystickvector.xaxis != 0)
+		if (analogjoystickmove && lookjoystickvector->xaxis != 0)
 		{
 			// JOYAXISRANGE should be 1023 (divide by 1024)
-			cmd->angleturn = (INT16)(cmd->angleturn - ((((lookjoystickvector.xaxis * angleturn[1]) >> 10) * gamepadxsensitivity)>>FRACBITS)); // ANALOG!
+			cmd->angleturn = (INT16)(cmd->angleturn - ((((lookjoystickvector->xaxis * angleturn[1]) >> 10) * gamepadxsensitivity)>>FRACBITS)); // ANALOG!
 		}
 
 		if (turnright || turnleft || abs(cmd->angleturn) > angleturn[2])
@@ -1294,35 +1322,76 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 
 	strafeaxis = strafeisturn ? 0 : PlayerJoyAxis(ssplayer, JA_STRAFE);
 	moveaxis = PlayerJoyAxis(ssplayer, JA_MOVE);
-	movejoystickvector.xaxis = strafeaxis;
-	movejoystickvector.yaxis = moveaxis;
-	G_HandleAxisDeadZone(forplayer, &movejoystickvector);
+	movejoystickvector->xaxis = strafeaxis;
+	movejoystickvector->yaxis = moveaxis;
+	G_HandleAxisDeadZone(forplayer, movejoystickvector);
 
-	if (gamepadjoystickmove && movejoystickvector.xaxis != 0)
+	if (gamepadjoystickmove && movejoystickvector->xaxis != 0)
 	{
-		if (movejoystickvector.xaxis > 0)
+		if (movejoystickvector->xaxis > 0)
 			side += sidemove[speed];
-		else if (movejoystickvector.xaxis < 0)
+		else if (movejoystickvector->xaxis < 0)
 			side -= sidemove[speed];
 	}
-	else if (analogjoystickmove && movejoystickvector.xaxis != 0)
+	else if (analogjoystickmove && movejoystickvector->xaxis != 0)
 	{
 		// JOYAXISRANGE is supposed to be 1023 (divide by 1024)
-		side += ((movejoystickvector.xaxis * sidemove[1]) >> 10);
+		side += ((movejoystickvector->xaxis * sidemove[1]) >> 10);
 	}
 
+#ifdef TOUCHINPUTS
+	// Yikes!
+	if (touch_useinputs)
+	{
+		android_touchmovevector.xaxis = min(JOYAXISRANGE, max(-JOYAXISRANGE, (INT32)(touchxmove * JOYAXISRANGE)));
+		android_touchmovevector.yaxis = min(JOYAXISRANGE, max(-JOYAXISRANGE, (INT32)(touchymove * JOYAXISRANGE)));
+
+		G_HandleVectorDeadZone(&android_touchmovevector, cv_touchjoydeadzone.value);
+
+		if (ssplayer == 1 && android_touchmovevector.xaxis != 0)
+			side += ((android_touchmovevector.xaxis * sidemove[1]) >> 10);
+	}
+	else
+		android_touchmovevector.xaxis = android_touchmovevector.yaxis = 0;
+#endif
+
+#ifdef ACCELEROMETER
+	if (cv_useaccelerometer.value && (accelxmove || accelymove))
+	{
+		android_accelmovevector.xaxis = min(JOYAXISRANGE, max(-JOYAXISRANGE, accelxmove));
+		android_accelmovevector.yaxis = min(JOYAXISRANGE, max(-JOYAXISRANGE, accelymove));
+
+		G_HandleVectorDeadZone(&android_accelmovevector, cv_acceldeadzone.value);
+
+		if (ssplayer == 1 && android_accelmovevector.xaxis != 0)
+			side += ((android_accelmovevector.xaxis * sidemove[1]) >> 10);
+	}
+	else
+		android_accelmovevector.xaxis = android_accelmovevector.yaxis = 0;
+#endif
+
 	// forward with key or button
-	if (movefkey || (gamepadjoystickmove && movejoystickvector.yaxis < 0)
+	if (movefkey || (gamepadjoystickmove && movejoystickvector->yaxis < 0)
 		|| ((player->powers[pw_carry] == CR_NIGHTSMODE)
-			&& (PLAYERINPUTDOWN(ssplayer, GC_LOOKUP) || (gamepadjoystickmove && lookjoystickvector.yaxis > 0))))
+			&& (PLAYERINPUTDOWN(ssplayer, GC_LOOKUP) || (gamepadjoystickmove && lookjoystickvector->yaxis > 0))))
 		forward = forwardmove[speed];
-	if (movebkey || (gamepadjoystickmove && movejoystickvector.yaxis > 0)
+	if (movebkey || (gamepadjoystickmove && movejoystickvector->yaxis > 0)
 		|| ((player->powers[pw_carry] == CR_NIGHTSMODE)
-			&& (PLAYERINPUTDOWN(ssplayer, GC_LOOKDOWN) || (gamepadjoystickmove && lookjoystickvector.yaxis < 0))))
+			&& (PLAYERINPUTDOWN(ssplayer, GC_LOOKDOWN) || (gamepadjoystickmove && lookjoystickvector->yaxis < 0))))
 		forward -= forwardmove[speed];
 
-	if (analogjoystickmove && movejoystickvector.yaxis != 0)
-		forward -= ((movejoystickvector.yaxis * forwardmove[1]) >> 10); // ANALOG!
+	if (analogjoystickmove && movejoystickvector->yaxis != 0)
+		forward -= ((movejoystickvector->yaxis * forwardmove[1]) >> 10); // ANALOG!
+
+#ifdef TOUCHINPUTS
+	if (ssplayer == 1 && android_touchmovevector.yaxis != 0)
+		forward -= ((android_touchmovevector.yaxis * forwardmove[1]) >> 10);
+#endif
+
+#ifdef ACCELEROMETER
+	if (ssplayer == 1 && android_accelmovevector.yaxis != 0)
+		forward -= ((android_accelmovevector.yaxis * forwardmove[1]) >> 10);
+#endif
 
 	// some people strafe left & right with mouse buttons
 	// those people are weird
@@ -1495,7 +1564,6 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 	else
 		resetdown[forplayer] = false;
 
-
 	// jump button
 	axis = PlayerJoyAxis(ssplayer, JA_JUMP);
 	if (PLAYERINPUTDOWN(ssplayer, GC_JUMP) || (usejoystick && axis > 0))
@@ -1518,8 +1586,8 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 		*myaiming += (mldy<<19)*player_invert*screen_invert;
 	}
 
-	if (analogjoystickmove && joyaiming[forplayer] && lookjoystickvector.yaxis != 0 && configlookaxis != 0)
-		*myaiming += (FixedMul(lookjoystickvector.yaxis, gamepadysensitivity)<<16) * screen_invert;
+		if (analogjoystickmove && joyaiming[forplayer] && lookjoystickvector->yaxis != 0 && configlookaxis != 0)
+			*myaiming += (FixedMul(lookjoystickvector->yaxis, gamepadysensitivity)<<16) * screen_invert;
 
 	// spring back if not using keyboard neither mouselookin'
 	if (!keyboard_look[forplayer] && configlookaxis == 0 && !joyaiming[forplayer] && !mouseaiming)
@@ -1529,12 +1597,12 @@ void G_BuildTiccmd(ticcmd_t *cmd, INT32 realtics, UINT8 ssplayer)
 	{
 		if (!ticcmd_centerviewdown[forplayer]) // for parity with mlook
 		{
-			if (PLAYERINPUTDOWN(ssplayer, GC_LOOKUP) || (gamepadjoystickmove && lookjoystickvector.yaxis < 0))
+			if (PLAYERINPUTDOWN(ssplayer, GC_LOOKUP) || (gamepadjoystickmove && lookjoystickvector->yaxis < 0))
 			{
 				*myaiming += KB_LOOKSPEED * screen_invert;
 				keyboard_look[forplayer] = true;
 			}
-			else if (PLAYERINPUTDOWN(ssplayer, GC_LOOKDOWN) || (gamepadjoystickmove && lookjoystickvector.yaxis > 0))
+			else if (PLAYERINPUTDOWN(ssplayer, GC_LOOKDOWN) || (gamepadjoystickmove && lookjoystickvector->yaxis > 0))
 			{
 				*myaiming -= KB_LOOKSPEED * screen_invert;
 				keyboard_look[forplayer] = true;
@@ -1904,15 +1972,7 @@ void G_DoLoadLevel(boolean resetplayer)
 	if (camera2.chase && splitscreen)
 		P_ResetCamera(&players[secondarydisplayplayer], &camera2);
 
-	// clear cmd building stuff
-	memset(gamekeydown, 0, sizeof (gamekeydown));
-	for (i = 0;i < JOYAXISSET; i++)
-	{
-		joyxmove[i] = joyymove[i] = 0;
-		joy2xmove[i] = joy2ymove[i] = 0;
-	}
-	G_SetMouseDeltas(0, 0, 1);
-	G_SetMouseDeltas(0, 0, 2);
+	G_ResetInputs();
 
 	// clear hud messages remains (usually from game startup)
 	CON_ClearHUD();
@@ -2014,14 +2074,13 @@ static INT32 camtoggledelay, camtoggledelay2 = 0;
 
 static boolean ViewpointSwitchResponder(event_t *ev)
 {
-	// ViewpointSwitch Lua hook.
-	UINT8 canSwitchView = 0;
-
 	INT32 direction = 0;
+
 	if (ev->key == KEY_F12 || ev->key == gamecontrol[GC_VIEWPOINTNEXT][0] || ev->key == gamecontrol[GC_VIEWPOINTNEXT][1])
 		direction = 1;
 	if (ev->key == gamecontrol[GC_VIEWPOINTPREV][0] || ev->key == gamecontrol[GC_VIEWPOINTPREV][1])
 		direction = -1;
+
 	// This enabled reverse-iterating with shift+F12, sadly I had to
 	// disable this in case your shift key is bound to a control =((
 	//if (shiftdown)
@@ -2030,6 +2089,14 @@ static boolean ViewpointSwitchResponder(event_t *ev)
 	// allow spy mode changes even during the demo
 	if (!(gamestate == GS_LEVEL && ev->type == ev_keydown && direction != 0))
 		return false;
+
+	return G_DoViewpointSwitch(direction);
+}
+
+boolean G_DoViewpointSwitch(INT32 direction)
+{
+	// ViewpointSwitch Lua hook.
+	UINT8 canSwitchView = 0;
 
 	if (splitscreen || !netgame)
 	{
@@ -2101,8 +2168,17 @@ boolean G_Responder(event_t *ev)
 	if (gameaction == ga_nothing && !singledemo &&
 		((demoplayback && !modeattacking && !titledemo) || gamestate == GS_TITLESCREEN))
 	{
-		if (ev->type == ev_keydown && ev->key != 301 && !(gamestate == GS_TITLESCREEN && finalecount < (cv_tutorialprompt.value ? TICRATE : 0)))
+		INT32 key = ev->key;
+		boolean android_usingfinger = (ev->type == ev_touchdown || ev->type == ev_touchup);
+
+		if (((ev->type == ev_keydown && ev->key != 301) || android_usingfinger) && !(gamestate == GS_TITLESCREEN && finalecount < (cv_tutorialprompt.value ? TICRATE : 0)))
 		{
+#ifdef TOUCHINPUTS
+			if (android_usingfinger)
+				inputmethod = INPUTMETHOD_TOUCH;
+			else
+#endif
+				G_DetectInputMethod(key);
 			M_StartControlPanel();
 			return true;
 		}
@@ -2176,7 +2252,10 @@ boolean G_Responder(event_t *ev)
 			return true; // chat ate the event
 
 	if (ViewpointSwitchResponder(ev))
+	{
+		G_DetectControlMethod(ev->key);
 		return true;
+	}
 
 	// update keys current state
 	G_MapEventsToControls(ev);
@@ -2188,7 +2267,7 @@ boolean G_Responder(event_t *ev)
 				|| ev->key == gamecontrol[GC_PAUSE][1]
 				|| ev->key == KEY_PAUSE)
 			{
-				if (modeattacking && !demoplayback && (gamestate == GS_LEVEL))
+				if (G_HandlePauseKey(ev->key == KEY_PAUSE))
 				{
 					pausebreakkey = (ev->key == KEY_PAUSE);
 					if (menuactive || pausedelay < 0 || leveltime < 2)
@@ -2218,6 +2297,8 @@ boolean G_Responder(event_t *ev)
 			if (ev->key == gamecontrol[GC_CAMTOGGLE][0]
 				|| ev->key == gamecontrol[GC_CAMTOGGLE][1])
 			{
+				G_DetectControlMethod(ev->key);
+				APK_G_ToggleChaseCam(0, false);
 				if (!camtoggledelay)
 				{
 					camtoggledelay = NEWTICRATE / 7;
@@ -2227,6 +2308,7 @@ boolean G_Responder(event_t *ev)
 			if (ev->key == gamecontrolbis[GC_CAMTOGGLE][0]
 				|| ev->key == gamecontrolbis[GC_CAMTOGGLE][1])
 			{
+				APK_G_ToggleChaseCam(1, false);
 				if (!camtoggledelay2)
 				{
 					camtoggledelay2 = NEWTICRATE / 7;
@@ -2247,6 +2329,8 @@ boolean G_Responder(event_t *ev)
 		case ev_joystick2:
 			return true; // eat events
 
+		case ev_accelerometer: // Android: eat events
+			return true;
 
 		default:
 			break;
@@ -2529,6 +2613,9 @@ void G_Ticker(boolean run)
 			memset(player_name_changes, 0, sizeof player_name_changes);
 		}
 	}
+
+	// StarManiaKG: I made an Android unique ticker!
+	APK_P_MainTicker(run);
 }
 
 //
@@ -3238,15 +3325,7 @@ void G_DoReborn(INT32 playernum)
 			if (camera2.chase && splitscreen)
 				P_ResetCamera(&players[secondarydisplayplayer], &camera2);
 
-			// clear cmd building stuff
-			memset(gamekeydown, 0, sizeof (gamekeydown));
-			for (i = 0; i < JOYAXISSET; i++)
-			{
-				joyxmove[i] = joyymove[i] = 0;
-				joy2xmove[i] = joy2ymove[i] = 0;
-			}
-			G_SetMouseDeltas(0, 0, 1);
-			G_SetMouseDeltas(0, 0, 2);
+			G_ResetInputs();
 
 			// clear hud messages remains (usually from game startup)
 			CON_ClearHUD();
@@ -3996,8 +4075,15 @@ static void G_HandleSaveLevel(void)
 			if (marathonmode)
 			{
 				// don't keep a backup around when the run is done!
-				if (FIL_FileExists(liveeventbackup))
-					remove(liveeventbackup);
+#ifdef USE_SAVEGAME_PATHS
+				if (FIL_FileExists(liveeventbackup[0]))
+					remove(liveeventbackup[0]);
+				if (FIL_FileExists(liveeventbackup[1]))
+					remove(liveeventbackup[1]);
+#else
+				if (FIL_FileExists(curliveeventbackup))
+					remove(curliveeventbackup);
+#endif
 				cursaveslot = 0;
 			}
 			else if (!usedCheats && !(netgame || multiplayer || ultimatemode || demorecording || metalrecording || modeattacking))
@@ -4425,6 +4511,8 @@ void G_LoadGameData(gamedata_t *data)
 		return;
 	}
 
+	APK_CHECK_FOR_STORAGE_ACCESS({ return; })
+
 	if (M_CheckParm("-resetdata"))
 	{
 		// Don't load, but do save. (essentially, reset)
@@ -4433,6 +4521,16 @@ void G_LoadGameData(gamedata_t *data)
 	}
 
 	savebuffer.size = FIL_ReadFile(va(pandf, srb2home, gamedatafilename), &savebuffer.buf);
+
+#ifdef USE_GAMEDATA_PATHS
+	if (!savebuffer.size)
+	{
+		savebuffer.size = FIL_ReadFile(va(pandf, srb2path, gamedatafilename), &savebuffer.buf);
+		if (savebuffer.size != 0)
+			android_data.gamedata_inpath = true;
+	}
+#endif
+
 	if (!savebuffer.size)
 	{
 		// No gamedata. We can save a new one.
@@ -4636,6 +4734,8 @@ void G_SaveGameData(gamedata_t *data)
 	if (!data->loaded)
 		return; // If never loaded (-nodata), don't save
 
+	APK_CHECK_FOR_STORAGE_ACCESS({ return; })
+
 	savebuffer.size = GAMEDATASIZE;
 	savebuffer.buf = (UINT8 *)malloc(savebuffer.size);
 	if (!savebuffer.buf)
@@ -4737,6 +4837,14 @@ void G_SaveGameData(gamedata_t *data)
 		}
 	}
 
+#ifdef USE_GAMEDATA_PATHS
+    if (android_data.gamedata_inpath)
+	{
+		FIL_WriteFile(va(pandf, srb2path, gamedatafilename), savebuffer.buf, savebuffer.pos);
+		return;
+	}
+#endif
+
 	FIL_WriteFile(va(pandf, srb2home, gamedatafilename), savebuffer.buf, savebuffer.pos);
 	free(savebuffer.buf);
 }
@@ -4756,15 +4864,17 @@ void G_LoadGame(UINT32 slot, INT16 mapoverride)
 	// memset savedata to all 0, fixes calling perfectly valid saves corrupt because of bots
 	memset(&savedata, 0, sizeof(savedata));
 
+	APK_CHECK_FOR_STORAGE_ACCESS({ return; })
+
 #ifdef SAVEGAME_OTHERVERSIONS
 	//Oh christ.  The force load response needs access to mapoverride too...
 	startonmapnum = mapoverride;
 #endif
 
 	if (marathonmode)
-		strcpy(savename, liveeventbackup);
+		strcpy(savename, curliveeventbackup);
 	else
-		sprintf(savename, savegamename, slot);
+		sprintf(savename, cursavegamename, slot);
 
 	savebuffer.size = FIL_ReadFile(savename, &savebuffer.buf);
 	if (!savebuffer.size)
@@ -4780,12 +4890,12 @@ void G_LoadGame(UINT32 slot, INT16 mapoverride)
 	if (strcmp((const char *)&savebuffer.buf[savebuffer.pos], (const char *)vcheck))
 	{
 #ifdef SAVEGAME_OTHERVERSIONS
-		M_StartMessage(M_GetText("Save game from different version.\nYou can load this savegame, but\nsaving afterwards will be disabled.\n\nDo you want to continue anyway?\n\n(Press 'Y' to confirm)\n"),
+		M_ShowESCMessage(M_GetText("Save game from different version.\nYou can load this savegame, but\nsaving afterwards will be disabled.\n\nDo you want to continue anyway?\n\n(Press 'Y' to confirm)\n"),
 		               M_ForceLoadGameResponse, MM_YESNO);
 		//Freeing done by the callback function of the above message
 #else
 		M_ClearMenus(true); // so ESC backs out to title
-		M_StartMessage(M_GetText("Save game from different version\n\nPress ESC\n"), NULL, MM_NOTHING);
+		M_ShowESCMessage("Save game from different version\n\n");
 		Command_ExitGame_f();
 		Z_Free(savebuffer.buf);
 
@@ -4806,7 +4916,7 @@ void G_LoadGame(UINT32 slot, INT16 mapoverride)
 	if (!P_LoadGame(&savebuffer, mapoverride))
 	{
 		M_ClearMenus(true); // so ESC backs out to title
-		M_StartMessage(M_GetText("Savegame file corrupted\n\nPress ESC\n"), NULL, MM_NOTHING);
+		M_ShowESCMessage("Savegame file corrupted\n\n");
 		Command_ExitGame_f();
 		Z_Free(savebuffer.buf);
 
@@ -4844,10 +4954,12 @@ void G_SaveGame(UINT32 slot, INT16 mapnum)
 	char savename[256] = "";
 	const char *backup;
 
+	APK_CHECK_FOR_STORAGE_ACCESS({ return; })
+
 	if (marathonmode)
-		strcpy(savename, liveeventbackup);
+		strcpy(savename, curliveeventbackup);
 	else
-		sprintf(savename, savegamename, slot);
+		sprintf(savename, cursavegamename, slot);
 	backup = va("%s",savename);
 
 	gameaction = ga_nothing;
@@ -4886,7 +4998,7 @@ void G_SaveGame(UINT32 slot, INT16 mapnum)
 	if (cv_debug && saved)
 		CONS_Printf(M_GetText("Game saved.\n"));
 	else if (!saved)
-		CONS_Alert(CONS_ERROR, M_GetText("Error while writing to %s for save slot %u, base: %s\n"), backup, slot, (marathonmode ? liveeventbackup : savegamename));
+		CONS_Alert(CONS_ERROR, M_GetText("Error while writing to %s for save slot %u, base: %s\n"), backup, slot, (marathonmode ? curliveeventbackup : cursavegamename));
 }
 
 #define BADSAVE goto cleanup;
@@ -4898,10 +5010,12 @@ void G_SaveGameOver(UINT32 slot, boolean modifylives)
 	char savename[255];
 	const char *backup;
 
+	APK_CHECK_FOR_STORAGE_ACCESS({ return; })
+
 	if (marathonmode)
-		strcpy(savename, liveeventbackup);
+		strcpy(savename, curliveeventbackup);
 	else
-		sprintf(savename, savegamename, slot);
+		sprintf(savename, cursavegamename, slot);
 	backup = va("%s",savename);
 
 	savebuffer.size = FIL_ReadFile(savename, &savebuffer.buf);
@@ -4990,7 +5104,7 @@ cleanup:
 	if (cv_debug && saved)
 		CONS_Printf(M_GetText("Game saved.\n"));
 	else if (!saved)
-		CONS_Alert(CONS_ERROR, M_GetText("Error while writing to %s for save slot %u, base: %s\n"), backup, slot, (marathonmode ? liveeventbackup : savegamename));
+		CONS_Alert(CONS_ERROR, M_GetText("Error while writing to %s for save slot %u, base: %s\n"), backup, slot, (marathonmode ? curliveeventbackup : cursavegamename));
 	Z_Free(savebuffer.buf);
 
 }

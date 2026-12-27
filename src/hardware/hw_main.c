@@ -102,6 +102,7 @@ ps_metric_t ps_hw_batchdrawtime = {0};
 
 boolean gl_init = false;
 boolean gl_maploaded = false;
+boolean gl_powersoftwo = false;
 boolean gl_sessioncommandsadded = false;
 // false if shaders have not been initialized yet, or if shaders are not available
 boolean gl_shadersavailable = false;
@@ -186,6 +187,11 @@ void HWR_Lighting(FSurfaceInfo *Surface, INT32 light_level, extracolormap_t *col
 		poly_color.s.red = (UINT8)red;
 		poly_color.s.green = (UINT8)green;
 		poly_color.s.blue = (UINT8)blue;
+
+#ifdef HAVE_GLES2
+		tint_color.rgba = 0x00000000;
+		fade_color.rgba = 0xFF000000;
+#endif
 	}
 
 	V_CubeApply(&tint_color.s.red, &tint_color.s.green, &tint_color.s.blue);
@@ -2676,6 +2682,7 @@ static void HWR_Subsector(size_t num)
 // BP: big hack for a test in lighning ref : 1249753487AB
 fixed_t *hwbbox;
 
+#if 0
 static void HWR_RenderBSPNode(INT32 bspnum)
 {
 	node_t *bsp = &nodes[bspnum];
@@ -2718,6 +2725,37 @@ static void HWR_RenderBSPNode(INT32 bspnum)
 		HWR_RenderBSPNode(bsp->children[side^1]);
 	}
 }
+#else
+// BITTEN FIX(?)
+static void HWR_RenderBSPNode(INT32 bspnum)
+{
+    node_t *bsp;
+    INT32 side;
+
+    ps_numbspcalls.value.i++;
+
+    while (!(bspnum & NF_SUBSECTOR))  // Found a subsector?
+    {
+        bsp = &nodes[bspnum];
+
+        // Decide which side the view point is on.
+        side = R_PointOnSide(viewx, viewy, bsp);
+        // BP: big hack for a test in lighning ref : 1249753487AB
+        hwbbox = bsp->bbox[side];
+        // Recursively divide front space.
+        HWR_RenderBSPNode(bsp->children[side]);
+
+        // Possibly divide back space.
+
+        if (!HWR_CheckBBox(bsp->bbox[side^1]))
+            return;
+
+        bspnum = bsp->children[side^1];
+    }
+
+    HWR_Subsector(bspnum == -1 ? 0 : bspnum & ~NF_SUBSECTOR);
+}
+#endif
 
 // ==========================================================================
 // gl_things.c
@@ -4125,6 +4163,13 @@ static int CompareDrawNodePlanes(const void *p1, const void *p2)
 	return abs(sortnode[n2].plane->fixedheight - viewz) - abs(sortnode[n1].plane->fixedheight - viewz);
 }
 
+static void HWR_ClearDrawNodes(void)
+{
+	numwalls = 0;
+	numplanes = 0;
+	numpolyplanes = 0;
+}
+
 //
 // HWR_CreateDrawNodes
 // Creates and sorts a list of drawnodes for the scene being rendered.
@@ -4242,9 +4287,7 @@ static void HWR_CreateDrawNodes(void)
 
 	PS_STOP_TIMING(ps_hw_nodedrawtime);
 
-	numwalls = 0;
-	numplanes = 0;
-	numpolyplanes = 0;
+	HWR_ClearDrawNodes();
 
 	// No mem leaks, please.
 	Z_Free(sortnode);
@@ -5166,7 +5209,7 @@ void HWR_BuildSkyDome(void)
 
 	gl_sky_t *sky = &gl_sky;
 	gl_skyvertex_t *vertex_p;
-	texture_t *texture = textures[texturetranslation[skytexture]];
+	texture_t *texture = textures[R_GetTextureNum(skytexture)];
 
 	sky->detail = 16;
 	col_count *= sky->detail;
@@ -5185,7 +5228,7 @@ void HWR_BuildSkyDome(void)
 	if (!sky->data)
 		sky->data = malloc(sky->vertex_count * sizeof(sky->data[0]));
 
-	sky->texture = texturetranslation[skytexture];
+	sky->texture = R_GetTextureNum(skytexture);
 	sky->width = texture->width;
 	sky->height = texture->height;
 
@@ -5255,7 +5298,7 @@ static void HWR_DrawSkyBackground(player_t *player)
 		HWR_SetTransformAiming(&dometransform, player, false);
 		dometransform.angley = (float)((viewangle-ANGLE_270)>>ANGLETOFINESHIFT)*(360.0f/(float)FINEANGLES);
 
-		if (gl_sky.texture != texturetranslation[skytexture])
+		if (gl_sky.texture != R_GetTextureNum(skytexture))
 		{
 			HWR_ClearSkyDome();
 			HWR_BuildSkyDome();
@@ -5274,23 +5317,33 @@ static void HWR_DrawSkyBackground(player_t *player)
 		float aspectratio;
 		float angleturn;
 
+		HWR_GetTexture(R_GetTextureNum(skytexture), false);
 		aspectratio = (float)vid.width/(float)vid.height;
-
-		//Hurdler: the sky is the only texture who need 4.0f instead of 1.0
-		//         because it's called just after clearing the screen
-		//         and thus, the near clipping plane is set to 3.99
-		// Sryder: Just use the near clipping plane value then
 
 		//  3--2
 		//  | /|
 		//  |/ |
 		//  0--1
+
+#ifdef HAVE_GLES2
+		v[0].x = v[3].x = -1.0f;
+		v[1].x = v[2].x =  1.0f;
+		v[0].y = v[1].y = -1.0f;
+		v[2].y = v[3].y =  1.0f;
+
+		v[0].z = v[1].z = v[2].z = v[3].z = 1.0f;
+#else
+		//Hurdler: the sky is the only texture who need 4.0f instead of 1.0
+		//         because it's called just after clearing the screen
+		//         and thus, the near clipping plane is set to 3.99
+		// Sryder: Just use the near clipping plane value then
 		v[0].x = v[3].x = -ZCLIP_PLANE-1;
 		v[1].x = v[2].x =  ZCLIP_PLANE+1;
 		v[0].y = v[1].y = -ZCLIP_PLANE-1;
 		v[2].y = v[3].y =  ZCLIP_PLANE+1;
 
 		v[0].z = v[1].z = v[2].z = v[3].z = ZCLIP_PLANE+1;
+#endif
 
 		// X
 
@@ -5300,7 +5353,7 @@ static void HWR_DrawSkyBackground(player_t *player)
 
 		angle = (viewangle + xtoviewangle[0]);
 
-		dimensionmultiply = ((float)textures[texturetranslation[skytexture]]->width/256.0f);
+		dimensionmultiply = ((float)textures[R_GetTextureNum(skytexture)]->width/256.0f);
 
 		v[0].s = v[3].s = (-1.0f * angle) / (((float)ANGLE_90-1.0f)*dimensionmultiply); // left
 		v[2].s = v[1].s = v[0].s + (1.0f/dimensionmultiply); // right (or left + 1.0f)
@@ -5308,7 +5361,7 @@ static void HWR_DrawSkyBackground(player_t *player)
 
 		// Y
 		angle = aimingangle;
-		dimensionmultiply = ((float)textures[texturetranslation[skytexture]]->height/(128.0f*aspectratio));
+		dimensionmultiply = ((float)textures[R_GetTextureNum(skytexture)]->height/(128.0f*aspectratio));
 
 		if (splitscreen)
 		{
@@ -5344,6 +5397,9 @@ static void HWR_DrawSkyBackground(player_t *player)
 			v[0].t = v[1].t -= ((float) angle / angleturn);
 		}
 
+#ifdef HAVE_GLES2
+		HWD.pfnSetTransform(NULL);
+#endif
 		HWD.pfnUnSetShader();
 		HWD.pfnDrawPolygon(NULL, v, 4, 0);
 	}
@@ -5444,6 +5500,12 @@ static void HWR_SetupView(player_t *player, INT32 viewnumber, float fpov, boolea
 	else
 		R_SetupFrame(player);
 
+	if (I_AppOnBackground())
+	{
+		// Android: please don't eat my resources while i'm gone thanks
+		return;
+	}
+
 	gl_viewx = FixedToFloat(viewx);
 	gl_viewy = FixedToFloat(viewy);
 	gl_viewz = FixedToFloat(viewz);
@@ -5474,7 +5536,7 @@ static void HWR_SetupView(player_t *player, INT32 viewnumber, float fpov, boolea
 
 	atransform.fovxangle = fpov; // Tails
 	atransform.fovyangle = fpov; // Tails
-	if (player->viewrollangle != 0)
+	if (viewangle != 0)
 	{
 		fixed_t rol = AngleFixed(player->viewrollangle);
 		atransform.rollangle = FixedToFloat(rol);
@@ -5539,11 +5601,19 @@ static void HWR_RenderSkyboxView(INT32 viewnumber, player_t *player)
 
 	HWR_RenderBSPNode((INT32)numnodes-1);
 
+
 	if (cv_glbatching.value)
 		HWR_RenderBatches();
 
 	// Check for new console commands.
 	NetUpdate();
+
+	if (I_AppOnBackground())
+	{
+		// Android: please don't eat my resources while i'm gone thanks
+		HWR_ClearDrawNodes();
+		return;
+	}
 
 #ifdef ALAM_LIGHTING
 	//14/11/99: Hurdler: moved here because it doesn't work with
@@ -5574,6 +5644,12 @@ static void HWR_RenderSkyboxView(INT32 viewnumber, player_t *player)
 	// Check for new console commands.
 	NetUpdate();
 
+	if (I_AppOnBackground())
+	{
+		// Android: please don't eat my resources while i'm gone thanks
+		return;
+	}
+
 	// added by Hurdler for correct splitscreen
 	// moved here by hurdler so it works with the new near clipping plane
 	HWD.pfnGClipRect(0, 0, vid.width, vid.height, NZCLIP_PLANE);
@@ -5590,7 +5666,7 @@ void HWR_RenderPlayerView(INT32 viewnumber, player_t *player)
 
 	FRGBAFloat ClearColor;
 
-	ClearColor.red = 0.0f;
+	ClearColor.red = 0.0f; // bitten fucking debugggs shiiiiiiitttttttt
 	ClearColor.green = 0.0f;
 	ClearColor.blue = 0.0f;
 	ClearColor.alpha = 1.0f;
@@ -5606,16 +5682,27 @@ void HWR_RenderPlayerView(INT32 viewnumber, player_t *player)
 		HWR_RenderSkyboxView(viewnumber, player); // This is drawn before everything else so it is placed behind
 	PS_STOP_TIMING(ps_hw_skyboxtime);
 
+	if (I_AppOnBackground())
+	{
+		// Android: please don't eat my resources while i'm gone thanks
+		return;
+	}
+
 	HWR_SetupView(player, viewnumber, fpov, false);
 
 	framecount++; // timedemo
+
+	if (I_AppOnBackground())
+	{
+		// Android: PLEASE don't eat my resources while i'm gone thanks
+		return;
+	}
 
 	// check for new console commands.
 	NetUpdate();
 
 	//------------------------------------------------------------------------
 	HWR_ClearView(); // Clears the depth buffer and resets the view I believe
-
 	if (!skybox && drawsky) // Don't draw the regular sky if there's a skybox
 		HWR_DrawSkyBackground(player);
 
@@ -5665,6 +5752,13 @@ void HWR_RenderPlayerView(INT32 viewnumber, player_t *player)
 	// Check for new console commands.
 	NetUpdate();
 
+	if (I_AppOnBackground())
+	{
+		// Android: please don't eat my resources while i'm gone thanks
+		HWR_ClearDrawNodes();
+		return;
+	}
+
 #ifdef ALAM_LIGHTING
 	//14/11/99: Hurdler: moved here because it doesn't work with
 	// subsector, see other comments;
@@ -5704,9 +5798,18 @@ void HWR_RenderPlayerView(INT32 viewnumber, player_t *player)
 	// Check for new console commands.
 	NetUpdate();
 
+	if (I_AppOnBackground())
+	{
+		// Android: please don't eat my resources while i'm gone thanks
+		return;
+	}
+
 	// added by Hurdler for correct splitscreen
 	// moved here by hurdler so it works with the new near clipping plane
 	HWD.pfnGClipRect(0, 0, vid.width, vid.height, NZCLIP_PLANE);
+#ifdef HAVE_GLES2
+	HWD.pfnSetBlend(PF_Modulated|PF_Translucent|PF_NoDepthTest);
+#endif
 }
 
 // Returns whether palette rendering is "actually enabled."
@@ -5786,7 +5889,13 @@ static CV_PossibleValue_t glshaders_cons_t[] = {{0, "Off"}, {1, "On"}, {2, "Igno
 static CV_PossibleValue_t glmodelinterpolation_cons_t[] = {{0, "Off"}, {1, "Sometimes"}, {2, "Always"}, {0, NULL}};
 static CV_PossibleValue_t glfakecontrast_cons_t[] = {{0, "Off"}, {1, "On"}, {2, "Smooth"}, {0, NULL}};
 static CV_PossibleValue_t glshearing_cons_t[] = {{0, "Off"}, {1, "On"}, {2, "Third-person"}, {0, NULL}};
+#ifdef HAVE_GL_FRAMEBUFFER
+CV_PossibleValue_t glrenderbufferdepth_cons_t[] = {{0, "Default"}, {1, "16 bits"}, {2, "24 bits"}, {3, "32 bits"}, {4, "Float"}, {0, NULL}};
 
+static void CV_glframebuffer_OnChange(void);
+static void CV_glrenderbufferdepth_OnChange(void);
+#endif
+static void CV_modelpack_OnChange(void);
 static void CV_glfiltermode_OnChange(void);
 static void CV_glanisotropic_OnChange(void);
 static void CV_glmodellighting_OnChange(void);
@@ -5795,13 +5904,16 @@ static void CV_glpalettedepth_OnChange(void);
 static void CV_glshaders_OnChange(void);
 static void CV_gllightdithering_OnChange(void);
 
-static CV_PossibleValue_t glfiltermode_cons_t[]= {{HWD_SET_TEXTUREFILTER_POINTSAMPLED, "Nearest"},
+static CV_PossibleValue_t glfiltermode_cons_t[] = {{HWD_SET_TEXTUREFILTER_POINTSAMPLED, "Nearest"},
 	{HWD_SET_TEXTUREFILTER_BILINEAR, "Bilinear"}, {HWD_SET_TEXTUREFILTER_TRILINEAR, "Trilinear"},
 	{HWD_SET_TEXTUREFILTER_MIXED1, "Linear_Nearest"},
 	{HWD_SET_TEXTUREFILTER_MIXED2, "Nearest_Linear"},
 	{HWD_SET_TEXTUREFILTER_MIXED3, "Nearest_Mipmap"},
 	{0, NULL}};
 CV_PossibleValue_t glanisotropicmode_cons_t[] = {{1, "MIN"}, {16, "MAX"}, {0, NULL}};
+
+consvar_t cv_usemodelpack = CVAR_INIT ("usemodelpack", "Off", CV_SAVE | CV_CALL | CV_NOINIT, CV_OnOff, CV_modelpack_OnChange);
+consvar_t cv_modelpack = CVAR_INIT ("modelpack", "modelpacks/default.zip", CV_SAVE | CV_CALL | CV_NOINIT, NULL, CV_modelpack_OnChange);
 
 consvar_t cv_glshaders = CVAR_INIT ("gr_shaders", "On", CV_SAVE|CV_CALL, glshaders_cons_t, CV_glshaders_OnChange);
 
@@ -5837,6 +5949,21 @@ consvar_t cv_gllightdither = CVAR_INIT ("gr_lightdithering", "Off", CV_SAVE|CV_C
 
 #define ONLY_IF_GL_LOADED if (vid.glstate != VID_GL_LIBRARY_LOADED) return;
 consvar_t cv_glwireframe = CVAR_INIT ("gr_wireframe", "Off", 0, CV_OnOff, NULL);
+
+#ifdef HAVE_GL_FRAMEBUFFER
+consvar_t cv_glframebuffer = CVAR_INIT ("gr_framebuffer", "Off", CV_SAVE|CV_CALL, CV_OnOff, CV_glframebuffer_OnChange);
+consvar_t cv_glrenderbufferdepth = CVAR_INIT ("gr_renderbufferdepth", "Float", CV_SAVE|CV_CALL, glrenderbufferdepth_cons_t, CV_glrenderbufferdepth_OnChange);
+#endif
+
+static void CV_modelpack_OnChange(void)
+{
+	ONLY_IF_GL_LOADED
+	if (!cv_usemodelpack.value || (cv_usemodelpack.value && HWR_ModelPackExists(cv_modelpack.string)))
+	{
+		HWR_FreeModelData(true);
+		HWR_ReadModels();
+	}
+}
 
 static void CV_glfiltermode_OnChange(void)
 {
@@ -5896,6 +6023,20 @@ static void CV_gllightdithering_OnChange(void)
 	}
 }
 
+#ifdef HAVE_GL_FRAMEBUFFER
+static void CV_glframebuffer_OnChange(void)
+{
+	if (rendermode == render_opengl)
+		HWD.pfnSetSpecialState(HWD_SET_FRAMEBUFFER, cv_glframebuffer.value);
+}
+
+static void CV_glrenderbufferdepth_OnChange(void)
+{
+	if (rendermode == render_opengl)
+		HWD.pfnSetSpecialState(HWD_SET_RENDERBUFFER_DEPTH, cv_glrenderbufferdepth.value);
+}
+#endif
+
 //added by Hurdler: console varibale that are saved
 void HWR_AddCommands(void)
 {
@@ -5905,6 +6046,10 @@ void HWR_AddCommands(void)
 	CV_RegisterVar(&cv_glcoronasize);
 	CV_RegisterVar(&cv_glcoronas);
 #endif
+
+	// Android
+	CV_RegisterVar(&cv_usemodelpack);
+	CV_RegisterVar(&cv_modelpack);
 
 	CV_RegisterVar(&cv_glmodellighting);
 	CV_RegisterVar(&cv_glmodelinterpolation);
@@ -5922,6 +6067,10 @@ void HWR_AddCommands(void)
 	CV_RegisterVar(&cv_glsolvetjoin);
 
 	CV_RegisterVar(&cv_glbatching);
+#ifdef HAVE_GL_FRAMEBUFFER
+	CV_RegisterVar(&cv_glframebuffer);
+	CV_RegisterVar(&cv_glrenderbufferdepth);
+#endif
 
 	CV_RegisterVar(&cv_glpaletterendering);
 	CV_RegisterVar(&cv_glpalettedepth);
@@ -5942,16 +6091,30 @@ void HWR_Startup(void)
 
 		HWR_InitPolyPool();
 		HWR_InitMapTextures();
+#if 0
+		// STAR NOTE: helps you test bitten
 		HWR_InitModels();
+		HWR_ReadModels();
+#endif
+
 #ifdef ALAM_LIGHTING
 		HWR_InitLight();
 #endif
 
+		// STAR NOTE: helps you further test bitten
+#if 1
 		gl_shadersavailable = HWR_InitShaders();
+#else
+		gl_shadersavailable = false;
+#endif
 		HWR_SetShaderState();
 		HWR_LoadAllCustomShaders();
 		HWR_TogglePaletteRendering();
 	}
+
+#if 1
+	CONS_Printf("OPENGL init-ed!\n");
+#endif
 
 	gl_init = true;
 }
@@ -5962,8 +6125,12 @@ void HWR_Startup(void)
 void HWR_Switch(void)
 {
 	// Set special states from CVARs
-	HWD.pfnSetSpecialState(HWD_SET_TEXTUREFILTERMODE, cv_glfiltermode.value);
-	HWD.pfnSetSpecialState(HWD_SET_TEXTUREANISOTROPICMODE, cv_glanisotropicmode.value);
+#ifdef HAVE_GL_FRAMEBUFFER
+	CV_glframebuffer_OnChange();
+	CV_glrenderbufferdepth_OnChange();
+#endif
+	CV_glfiltermode_OnChange();
+	CV_glanisotropic_OnChange();
 
 	// Load textures
 	if (!gl_maptexturesloaded)
@@ -5986,6 +6153,7 @@ void HWR_Shutdown(void)
 	HWR_FreeExtraSubsectors();
 	HWR_FreePolyPool();
 	HWR_FreeMapTextures();
+	HWR_FreeModelData(false);
 	HWD.pfnFlushScreenTextures();
 }
 
@@ -6098,9 +6266,15 @@ void HWR_DoPostProcessor(player_t *player)
 		FOutVector      v[4];
 		FSurfaceInfo Surf;
 
-		v[0].x = v[2].y = v[3].x = v[3].y = -4.0f;
-		v[0].y = v[1].x = v[1].y = v[2].x = 4.0f;
-		v[0].z = v[1].z = v[2].z = v[3].z = 4.0f; // 4.0 because of the same reason as with the sky, just after the screen is cleared so near clipping plane is 3.99
+#ifdef HAVE_GLES2
+		float quadpos = 1.0f;
+#else
+		float quadpos = 4.0f; // 4.0 because of the same reason as with the sky, just after the screen is cleared so near clipping plane is 3.99
+#endif
+
+		v[0].x = v[2].y = v[3].x = v[3].y = -quadpos;
+		v[0].y = v[1].x = v[1].y = v[2].x = quadpos;
+		v[0].z = v[1].z = v[2].z = v[3].z = quadpos;
 
 		// This won't change if the flash palettes are changed unfortunately, but it works for its purpose
 		if (player->flashpal == PAL_NUKE)
@@ -6159,6 +6333,8 @@ void HWR_DoPostProcessor(player_t *player)
 			}
 		}
 		HWD.pfnPostImgRedraw(v);
+		if (!(paused || P_AutoPause()))
+			disStart += 1;
 
 		// Capture the screen again for screen waving on the intermission
 		if(gamestate != GS_INTERMISSION)

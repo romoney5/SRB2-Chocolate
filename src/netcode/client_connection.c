@@ -101,6 +101,8 @@ static boolean IsDownloadingFile(void)
 
 static void DrawConnectionStatusBox(void)
 {
+	const char *abortstring = NULL;
+
 	M_DrawTextBox(BASEVIDWIDTH/2-128-8, BASEVIDHEIGHT-16-8, 32, 1);
 	if (cl_mode != CL_DOWNLOADSAVEGAME && filedownload.current != -1)
 		M_DrawTextBox(BASEVIDWIDTH/2-128-8, BASEVIDHEIGHT-46-8, 32, 1);
@@ -108,7 +110,27 @@ static void DrawConnectionStatusBox(void)
 	if (cl_mode == CL_CONFIRMCONNECT || IsDownloadingFile())
 		return;
 
-	V_DrawCenteredString(BASEVIDWIDTH/2, BASEVIDHEIGHT-16-16, MENUCOLOR|MENUCAPS, "Press ESC to abort");
+#ifdef TOUCHINPUTS
+	if (inputmethod == INPUTMETHOD_TOUCH)
+		abortstring = "Tap Back to abort";
+	else
+#endif
+	if (inputmethod == INPUTMETHOD_JOYSTICK)
+	{
+#if 0
+		char abortstringbuf[256];
+		snprintf(abortstringbuf, sizeof(abortstringbuf), "Push %s to abort", G_KeyNumToName(KEY_JOY1+1));
+		abortstring = abortstringbuf;
+#else
+		abortstring = va("Push %s to abort", G_KeyNumToName(KEY_JOY1+1));
+#endif
+	}
+	else if (inputmethod == INPUTMETHOD_TVREMOTE)
+		abortstring = "Push Back to abort";
+	else
+		abortstring = "Press ESC to abort";
+
+	V_DrawCenteredString(BASEVIDWIDTH/2, BASEVIDHEIGHT-16-16, MENUCOLOR|MENUCAPS, abortstring);
 }
 
 static void DrawFileProgress(fileneeded_t *file, int y)
@@ -841,6 +863,11 @@ static void CL_DrawConnectionStatus(void)
 		}
 		CL_DrawAddonTypes();
 	}
+
+#ifdef TOUCHINPUTS
+	// SRB2ANDROID: we gotta get around somehow!
+	TS_DrawNavigation();
+#endif
 }
 
 static boolean CL_AskFileList(INT32 firstfile)
@@ -1194,6 +1221,93 @@ static void BeginDownload(boolean direct)
 		}
 	}
 }
+
+// romoney5 TODO: ROMONEY!!!!!
+/*
+static void M_ConfirmConnect(event_t *ev)
+{
+	boolean confirm = false;
+	boolean back = false;
+
+	// TODO: make cross compat for pc stuff luls
+	if (ev->type == ev_keydown)
+	{
+		if (ev->key == ' ' || ev->key == 'y' || ev->key == KEY_ENTER || ev->key == KEY_JOY1)
+		{
+			BeginDownload(UseDirectDownloader());
+			M_ClearMenus(true);
+		}
+		else if (ev->key == 'n' || ev->key == KEY_ESCAPE || ev->key == KEY_JOY1 + 3)
+		{
+			cl_mode = CL_ABORTED;
+			M_ClearMenus(true);
+		}
+	}
+#ifdef TOUCHINPUTS
+	else if (G_EventIsTouch(ev->type))// bitten said it shouldnt be inside the ev->keydown if, so i moved it down a bit more
+	{
+
+		touchfinger_t *finger = &touchfingers[ev->key];
+		INT32 selection = -1;
+
+		if (ev->type == ev_touchdown)
+		{
+			finger->u.keyinput = TS_MapFingerEventToKey(ev, &selection);
+			finger->selection = selection;
+			if (selection >= 0)
+				touchnavigation[selection].down = true;
+		}
+		else if (ev->type == ev_touchup)
+		{
+			selection = finger->selection;
+
+			if (selection >= 0)
+			{
+				touchnavbutton_t *btn = &touchnavigation[selection];
+
+				if (TS_FingerTouchesNavigationButton(ev->x, ev->y, btn))
+				{
+					if (finger->u.keyinput == KEY_ENTER)
+					{
+						BeginDownload(UseDirectDownloader());
+						M_ClearMenus(true);
+					}
+					else if (finger->u.keyinput == KEY_ESCAPE)
+					{
+						cl_mode = CL_ABORTED;
+						M_ClearMenus(true);
+					}
+
+					finger->selection = -1;
+				}
+
+				btn->down = false;
+			}
+
+			finger->u.keyinput = KEY_NULL;
+		}
+		/ *INT32 selection = -1;
+		INT32 touchkey = TS_MapFingerEventToKey(ev, &selection);
+
+		if (touchkey == KEY_ENTER)
+		{
+			BeginDownload(UseDirectDownloader());
+			M_ClearMenus(true);
+		}
+		else
+		{
+			cl_mode = CL_ABORTED;
+			M_ClearMenus(true);
+		}* /
+
+		TS_DefineNavigationButtons();
+		TS_HideNavigationButtons();
+
+		touchnavigation[TOUCHNAV_BACK].defined = true;
+	}
+#endif
+}
+*/
 
 static const char *GetPrintableFileSize(UINT64 filesize)
 {
@@ -1833,7 +1947,14 @@ static boolean CL_ServerConnectionTicker(const char *tmpsave, tic_t *oldtic, tic
 			}
 		}
 
-		if (gamekeydown[KEY_ESCAPE] || gamekeydown[KEY_JOY1+1] || cl_mode == CL_ABORTED)
+		boolean abortConnection = gamekeydown[KEY_ESCAPE] || gamekeydown[KEY_JOY1+1] || cl_mode == CL_ABORTED;
+
+		#ifdef TOUCHINPUTS
+		if (!abortConnection)
+			abortConnection = touchnavigation[TOUCHNAV_BACK].defined && touchnavigation[TOUCHNAV_BACK].down;
+		#endif
+
+		if (abortConnection)
 		{
 			CONS_Printf(M_GetText("Network game synchronization aborted.\n"));
 			// M_StartMessage(M_GetText("Network game synchronization aborted.\n\nPress ESC\n"), NULL, MM_NOTHING);
@@ -1937,6 +2058,20 @@ void CL_ConnectToServer(void)
 		 serverlist[i].info.version%100, serverlist[i].info.subversion);
 	}
 	SL_ClearServerList(servernode);
+
+#ifdef TOUCHINPUTS
+#ifdef VIRTUAL_KEYBOARD
+	// Close the on-screen keyboard, if it's still open
+	if (I_KeyboardOnScreen())
+		I_CloseScreenKeyboard();
+#endif
+
+	M_TSNav_SetBackVisible(true);
+	TS_DefineNavigationButtons();
+	TS_HideNavigationButtons();
+
+	touchnavigation[TOUCHNAV_BACK].defined = true;
+#endif
 
 	do
 	{
