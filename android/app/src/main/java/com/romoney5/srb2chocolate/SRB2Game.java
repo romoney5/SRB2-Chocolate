@@ -1,9 +1,8 @@
-package org.stjr.srb2;
+package com.romoney5.srb2chocolate;
 
 import org.libsdl.app.SDLActivity;
 
 import android.app.Activity;
-import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 

@@ -6,11 +6,11 @@ def buildAsLibrary = project.hasProperty('BUILD_AS_LIBRARY');
 def buildAsApplication = !buildAsLibrary
 
 android {
-    namespace "org.stjr.srb2"
+    namespace "com.romoney5.srb2chocolate"
     compileSdkVersion 36
     defaultConfig {
         if (buildAsApplication) {
-            applicationId "org.stjr.srb2"
+            applicationId "com.romoney5.srb2chocolate"
         }
 
         minSdkVersion 21
@@ -54,7 +54,7 @@ android {
         }
 
         // Lactozilla: This formats the application package's name.
-        def srb2PackageName = "srb2-android"
+        def srb2PackageName = "srb2chocolate-android"
 
         // Game version string
         srb2PackageName += "-v" + (defaultConfig.versionName).replace(".", "")
@@ -121,7 +121,7 @@ android {
             variant.outputs.each { output ->
                 def outputFile = output.outputFile
                 if (outputFile != null && outputFile.name.endsWith(".aar")) {
-                    def fileName = "org.stjr.srb2.aar";
+                    def fileName = "com.romoney5.srb2chocolate.aar";
                     output.outputFile = new File(outputFile.parent, fileName);
                 }
             }
