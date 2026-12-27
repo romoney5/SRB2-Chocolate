@@ -101,5 +101,5 @@ lua_hudlib_drawlist.c
 lua_profile.cpp
 lua_inputlib.c
 lua_colorlib.c
-lua_banpyura.c
+lua_banpyura.cpp
 lua_httplib.c

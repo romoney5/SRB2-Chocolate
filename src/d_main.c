@@ -99,6 +99,7 @@
 #endif
 
 #include "lua_script.h"
+#include "lua_banpyura.h"
 #include "lua_httplib.h"
 
 #include "lua_profile.h"
@@ -347,6 +348,8 @@ static void D_Display(void)
 		R_ExecuteSetViewSize();
 		forcerefresh = true; // force background redraw
 	}
+
+	Banpyura_Shader_UpdateInterpUniforms();
 
 	// draw buffered stuff to screen
 	// Used only by linux GGI version

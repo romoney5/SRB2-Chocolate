@@ -52,6 +52,7 @@
 #include "r_fps.h" // frame interpolation/uncapped
 
 #include "lua_hud.h"
+#include "lua_banpyura.h"
 #include "lua_libs.h"
 
 gameaction_t gameaction;
@@ -2420,6 +2421,9 @@ void G_Ticker(boolean run)
 		}
 	}
 #undef ISHUMAN
+
+	// clear the list of interpolated uniforms
+	Banpyura_Shader_ClearInterpUniforms();
 
 	// do main actions
 	switch (gamestate)

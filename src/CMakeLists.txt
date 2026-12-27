@@ -107,7 +107,7 @@ add_executable(SRB2SDL2 MACOSX_BUNDLE WIN32
 	lua_profile.cpp
 	lua_colorlib.c
 	lua_inputlib.c
-	lua_banpyura.c
+	lua_banpyura.cpp
 	lua_httplib.c
 )
 

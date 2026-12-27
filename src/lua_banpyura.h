@@ -14,3 +14,6 @@
 
 extern angle_t Banpyura_SpriteShadow_Angle;
 extern boolean Banpyura_SpriteShadow_SnapToCamera;
+
+void Banpyura_Shader_ClearInterpUniforms(void);
+void Banpyura_Shader_UpdateInterpUniforms(void);
