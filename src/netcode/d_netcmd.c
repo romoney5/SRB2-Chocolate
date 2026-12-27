@@ -1042,6 +1042,7 @@ void D_RegisterClientCommands(void)
 	CV_RegisterVar(&cv_nativeresdiv);
 	CV_RegisterVar(&cv_nativeresauto);
 	CV_RegisterVar(&cv_nativerescompare);
+	CV_RegisterVar(&cv_nativeresfov);
 #endif
 
 	// add cheat commands
