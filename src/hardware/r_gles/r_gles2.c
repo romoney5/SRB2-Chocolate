@@ -367,34 +367,34 @@ EXPORT void HWRAPI(ClearMipMapCache) (void)
 // Dimensions are screen_width * screen_height.
 EXPORT void HWRAPI(ReadScreenTexture) (int tex, UINT8 *dest, INT32 scale)
 {
-	const INT32 stride = (screen_width/scale)*3;
+    const INT32 input_stride = (screen_width/scale) * 4; // input (glReadPixels buffer) row length, rgba
+    const INT32 output_stride = (screen_width/scale) * 3; // output (dest) row length, rgb
 	INT32 scanlines = screen_height;
 	GLubyte *image; // romoney5: msvc doesn't support "restrict?"
 
 	if (tex != HWD_SCREENTEXTURE_GENERIC2)
 		DrawScreenTexture(tex, NULL, 0);
-	image = malloc(screen_width*screen_height*3);
+	image = malloc(screen_width*screen_height*4);
 	pglPixelStorei(GL_PACK_ALIGNMENT, 1);
-	pglReadPixels(0, 0, screen_width, screen_height, GL_RGB, GL_UNSIGNED_BYTE, image);
+    // romoney5: per the gles docs, glReadPixels needs GL_RGBA
+	pglReadPixels(0, 0, screen_width, screen_height, GL_RGBA, GL_UNSIGNED_BYTE, image);
 	if (tex != HWD_SCREENTEXTURE_GENERIC2)
 		DrawScreenTexture(HWD_SCREENTEXTURE_GENERIC2, NULL, 0);
 
 	// TODO the downscaling happens in the screen capture code now,
 	// yet we're still doing this on the CPU? sheesh...
 	// this is where actual knowledge of OpenGL would've come in handy
-	image += scanlines*screen_width*3;
+	image += scanlines*screen_width*4;
 	while ((scanlines -= scale) >= 0)
 	{
-		image -= screen_width*scale*3;
-		if (scale == 1)
-			memcpy(dest, image, stride);
-		else for (INT32 i = 0; i < stride; i += 3)
-				memcpy(dest + i, image + i*scale, 3);
-		dest += stride;
+		image -= screen_width*scale*4;
+		for (INT32 input_i = 0, output_i = 0; input_i < input_stride; input_i += 4, output_i += 3)
+            memcpy(dest + output_i, image + input_i*scale, 3);
+		dest += output_stride;
 	}
 
 	// ...yet still, restrict doesn't make the inner loop any faster
-	free(image - ((screen_height % scale) * screen_width*3));
+	free(image - ((screen_height % scale) * screen_width*4));
 }
 
 
