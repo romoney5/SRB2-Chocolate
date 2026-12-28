@@ -3796,6 +3796,9 @@ boolean M_TSNav_CanShowConfirm(void)
 {
 	menustyle_t style = currentMenu->menustyle;
 
+    if (cl_mode == CL_VIEWSERVER)
+        return true;
+
 	// Always hidden.
 	if (cv_touchnavmethod.value == 0
 	&& (style == MENUSTYLE_PLAYSTYLE || style == MENUSTYLE_SOUNDTEST || style == MENUSTYLE_JOYSTICKS

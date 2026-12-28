@@ -741,6 +741,10 @@ static void CL_DrawConnectionStatus(void)
 		}
 		else if (cl_mode == CL_VIEWSERVER)
 		{
+#ifdef TOUCHINPUTS
+			TS_UpdateControls();
+#endif
+
 			CL_DrawServerInfo();
 			
 			const INT32 ypos = 6;
