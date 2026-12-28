@@ -467,14 +467,13 @@ boolean Shader_CompileProgram(gl_shader_t *shader, GLint i)
 	GLuint gl_vertShader = 0;
 	GLuint gl_fragShader = 0;
 	GLint result;
-	const GLchar *vert_shader = gl_shadersources[i].vertex;
-	const GLchar *frag_shader = gl_shadersources[i].fragment;
+	const GLchar *vert_shader = shader->vertex;
+	const GLchar *frag_shader = shader->fragment;
 
 #if 1
 	// BITTEN DEBUG
 	// DUMBASS IF YOU LEAVE THIS IN THE FINAL BUILD... WHATS WRONG WITH YOU
-	extern customshaderxlat_t shaderxlat[];
-	CONS_Printf("SHADER \"%s\"\n", (i != -1) ? shaderxlat[i].type : "FallbackShader");
+	CONS_Printf("Shader_CompileProgram(): compiling \"%s\" (%d)\n", (i < NUMSHADERTARGETS) ? ((i != -1) ? shaderxlat[i].type : "FallbackShader") : shaderxlat[i - NUMSHADERTARGETS].type, i);
 #endif
 
 	if (shader->program)

@@ -245,11 +245,11 @@ static char *HWR_PreprocessShader(char *original)
 			version_len = (read_pos - original) - version_pos;
 			whitespace_len = strspn(read_pos, WHITESPACE_CHARS);
 			ADVANCE(whitespace_len)
-			if (STARTSWITH(read_pos, "es"))
+			/*if (STARTSWITH(read_pos, "es"))
 			{
 				CONS_Alert(CONS_ERROR, "HWR_PreprocessShader: Support for ES shaders is not implemented.\n");
 				return NULL;
-			}
+			}*/
 			break;
 		}
 		else
