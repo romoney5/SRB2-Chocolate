@@ -18,7 +18,7 @@ jobs:
         run: |
             # apt_toolchain
             echo -e "Installing toolchain packages"
-            sudo apt-get install mingw-w64
+            sudo apt-get install mingw-w64 libminiupnpc-dev
             # make
             echo -e "Compiling SRB2"
             make --directory=src --keep-going MINGW64=1 SDL=1 ENET6=1
