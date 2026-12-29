@@ -35,7 +35,7 @@ jobs:
 
           # make
           echo -e "\e[0Ksection_start:`date +%s`:make[collapsed=false]\r\e[0KCompiling SRB2"
-          make --directory=src --keep-going LINUX64=1
+          make --directory=src --keep-going LINUX64=1 ENET6=1
           # make
           echo -e "\e[0Ksection_end:`date +%s`:make\r\e[0K"
       - uses: actions/upload-artifact@v4
