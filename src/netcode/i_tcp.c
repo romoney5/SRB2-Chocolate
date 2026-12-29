@@ -843,7 +843,7 @@ NOOP
 
 #undef ALLOWEDERROR
 
-static void SOCK_FreeNodenum(INT32 numnode)
+static void SOCK_NetFreeNodenum(INT32 numnode)
 {
 	// can't disconnect from self :)
 	if (!numnode || numnode > MAXNETNODES)
