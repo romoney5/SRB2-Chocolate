@@ -337,7 +337,7 @@ void Net_ConnectionTimeout(INT32 node)
 // Resend the data if needed
 void Net_AckTicker(void)
 {
-	for (INT32 nodei = 0; nodei < numnetnodes; nodei++)
+	for (INT32 nodei = 0; nodei < doomcom->numnodes; nodei++)
 	{
 		for (INT32 i = 0; i < MAXACKPACKETS; i++)
 		{
