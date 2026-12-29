@@ -29,7 +29,11 @@
 #include "tic_command.h"
 #include "net_command.h"
 #include "../z_zone.h"
+#ifdef HAVE_ENET6
+#include "i_enet6.h"
+#else
 #include "i_tcp.h"
+#endif
 #include "../d_main.h" // srb2home
 
 //
@@ -79,6 +83,7 @@ const char *(*I_GetBanAddress) (size_t ban) = NULL;
 const char *(*I_GetBanMask) (size_t ban) = NULL;
 boolean (*I_SetBanAddress) (const char *address, const char *mask) = NULL;
 boolean *bannednode = NULL;
+boolean (*I_NetIsNodeIPv6) (INT32 node) = NULL;
 
 
 // network stats
@@ -997,7 +1002,11 @@ boolean D_CheckNetGame(void)
 	if (!netgame && !I_NetOpenSocket)
 	{
 		D_SetDoomcom();
+#ifdef HAVE_ENET6
+		netgame = I_InitENet6Network();
+#else
 		netgame = I_InitTcpNetwork();
+#endif
 	}
 
 	if (netgame)

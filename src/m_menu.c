@@ -23,6 +23,7 @@
 #include "doomdef.h"
 #include "d_main.h"
 #include "netcode/d_netcmd.h"
+#include "netcode/i_net.h"
 #include "console.h"
 #include "r_fps.h"
 #include "r_local.h"
@@ -11468,8 +11469,11 @@ static void M_DrawConnectMenu(void)
 			V_DrawSmallString(currentMenu->x+202, S_LINEY(i)+8, globalflags, "\x85" "Mod");
 		if (serverlist[slindex].info.cheatsenabled)
 			V_DrawSmallString(currentMenu->x+222, S_LINEY(i)+8, globalflags, "\x83" "Cheats");
-		if (Net_IsNodeIPv6(serverlist[slindex].node))
-			V_DrawSmallString(currentMenu->x+252, S_LINEY(i)+8, globalflags, "\x84" "IPv6");
+		if (I_NetIsNodeIPv6 != NULL)
+		{
+			if (I_NetIsNodeIPv6(serverlist[slindex].node))
+				V_DrawSmallString(currentMenu->x+252, S_LINEY(i)+8, globalflags, "\x84" "IPv6");
+		}
 
 		V_DrawSmallString(currentMenu->x, S_LINEY(i)+8, globalflags,
 		                     va("Ping: %u", (UINT32)LONG(serverlist[slindex].info.time)));

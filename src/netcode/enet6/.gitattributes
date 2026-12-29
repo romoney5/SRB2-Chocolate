@@ -1,0 +1,6 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+/src/*.c text=auto
+/include/enet6/*.h text=auto
+# Windows EOL
+*.cs -crlf -whitespace
