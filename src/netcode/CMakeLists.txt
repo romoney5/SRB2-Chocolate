@@ -11,5 +11,7 @@ target_sources(SRB2SDL2 PRIVATE
 	d_netfil.c
 	http-mserv.c
 	i_tcp.c
+	i_enet6.c
 	mserv.c
 )
+add_subdirectory(enet6)
