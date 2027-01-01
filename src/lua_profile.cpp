@@ -238,6 +238,9 @@ void LUA_RenderTimers(void)
 		}
 	);
 
+	int displayed = 0;
+	int limit = 20;
+
 	for (auto it : view)
 	{
 		auto& [key, timer] = *it;
@@ -260,6 +263,17 @@ void LUA_RenderTimers(void)
 			).c_str());
 
 		kRowHeight += 5;
+		displayed++;
+
+		if (displayed >= limit)
+		{
+			V_DrawRightAlignedSmallThinString(35, kRowHeight, flags | V_GRAYMAP,
+				std::format(
+					"..."
+				).c_str());
+
+			break;
+		}
 	}
 }
 
