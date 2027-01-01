@@ -45,7 +45,7 @@ void M_AddToJoinedIPs(char *address, char *date, char *servname)
 
 	if ((INT32)ip_list.size() > NUMLOGIP)
 	{
-		ip_list.erase(ip_list.end());
+		ip_list.pop_back();
 	}
 
 	// remove any duplicates
