@@ -77,18 +77,26 @@ lua_timer_t* LUA_BeginFunctionTimer(lua_State* L, int fn_idx, const char* name)
 		switch (view.front())
 		{
 		case '@': // file
+		{
 			if (std::size_t p = view.rfind('/'); p != sv::npos) // lump or base
 			{
-				return view.substr(p + 1);
+				int addon_sep = view.find('|'); // separator between path/addon.pk3 and lua/main.lua
+				int start = view.substr(0, addon_sep).rfind(PATHSEP) + 1; // everything before addon_sep and after the last \
+
+				sv addon_name = view.substr(start, addon_sep - start); // romoney5: i despise how c++ substr is start and COUNT instead of end
+				sv lua_name = view.substr(p + 1);
+
+				return std::string(addon_name) + " | " + std::string(lua_name);
 			}
 			break;
 
+		}
 		case '=': // ??
 			view.remove_prefix(1);
 			break;
 		}
 
-		return view;
+		return std::string(view);
 	};
 
 	auto [it, ins] = g_tic_timers.try_emplace(std::format("{}:{} ({})", label(), ar.linedefined, name));
@@ -147,15 +155,14 @@ void LUA_RenderTimers(void)
 
 	// romoney5: not a constant anymore but i can't be bothered to change the name
 	int kRowHeight = 4;
+	int flags = V_ALLOWLOWERCASE;
 
-	//Draw row = Draw(0, kRowHeight).font(Draw::Font::kConsole).align(Draw::Align::kLeft).scale(0.5).flags(V_MONOSPACE);
-	//row.y(-kRowHeight).text("-- AVERAGES PER TIC (over {} tics) --", cv_lua_profile.value);
-	V_DrawSmallString(0, -kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE, std::format("-- AVERAGES PER TIC (over {} tics) --", cv_lua_profile.value).c_str());
+	V_DrawSmallString(0, -kRowHeight, flags, std::format("-- AVERAGES PER TIC (over {} tics) --", cv_lua_profile.value).c_str());
 
 	if (g_invalid)
 	{
 		//row.flags(V_GRAYMAP).text("  <Data pending>");
-		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | V_GRAYMAP, "  <Data pending>");
+		V_DrawSmallString(0, kRowHeight, flags | V_GRAYMAP, "  <Data pending>");
 		return;
 	}
 
@@ -193,37 +200,31 @@ void LUA_RenderTimers(void)
 			}
 		}
 
-		//Draw tally = row.flags(color_flag(cumulative * 1'000'000.0));
-		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(cumulative * 1'000'000.0),
-			std::format("{:8.2f} us - TOTAL", cumulative * 1'000'000.0).c_str());
-
-		/*tally.text("{:8.2f} us - TOTAL", cumulative * 1'000'000.0);
-		tally.y(kRowHeight).text("{:8.2f} ms", cumulative * 1000.0);
-		tally.y(kRowHeight * 2).text(
-			"{:8.2f}% overhead ({:.2f} / {:.2f}) <-- not counting rendering time",
-			(cumulative / g_avg_tic_time) * 100.0,
-			cumulative * TICRATE,
-			g_avg_tic_time * TICRATE
-		);
-
-		row = row.y(kRowHeight * 4);*/
+		V_DrawRightAlignedSmallString(35, kRowHeight, flags | V_GREENMAP,
+			std::format("{:.2f} us", cumulative * 1'000'000.0).c_str());
+		V_DrawSmallString(35, kRowHeight, flags | V_GREENMAP,
+			std::format(" - TOTAL", cumulative * 1'000'000.0).c_str());
 
 		kRowHeight += 4;
 
-		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(cumulative * 1'000'000.0),
-			std::format("{:8.2f} ms", cumulative * 1000.0).c_str());
+		V_DrawRightAlignedSmallString(35, kRowHeight, flags | V_GREENMAP,
+			std::format("{:.2f} ms", cumulative * 1000.0).c_str());
 
 		kRowHeight += 4;
 
-		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(cumulative * 1'000'000.0),
+		V_DrawRightAlignedSmallString(25, kRowHeight, flags | V_GREENMAP,
 			std::format(
-				"{:8.2f}% overhead ({:.2f} / {:.2f}) <-- not counting rendering time",
-				(cumulative / g_avg_tic_time) * 100.0,
+				"{:.2f}",
+				(cumulative / g_avg_tic_time) * 100.0
+			).c_str());
+		V_DrawSmallString(25, kRowHeight, flags | V_GREENMAP,
+			std::format(
+				"% Lua overhead ({:.2f} / {:.2f}) (w/o render time)",
 				cumulative * TICRATE,
 				g_avg_tic_time * TICRATE
 			).c_str());
 
-		kRowHeight += 4;
+		kRowHeight += 8;
 	}
 
 	std::sort(
@@ -243,24 +244,22 @@ void LUA_RenderTimers(void)
 
 		double t = timer.avg.time * 1'000'000.0;
 
-		/*row.flags(color_flag(t)).text(
-			"{:>8.2f} us {:>8.2f} calls - {}",
-			t,
-			timer.avg.calls,
-			key
-		);
-
-		row = row.y(kRowHeight);*/
-
-		V_DrawSmallString(0, kRowHeight, V_MONOSPACE | V_ALLOWLOWERCASE | color_flag(t),
+		V_DrawRightAlignedSmallThinString(35, kRowHeight, flags | color_flag(t),
 			std::format(
-				"{:>8.2f} us {:>8.2f} calls - {}",
+				"{:.2f} us",
 				t,
 				timer.avg.calls,
 				key
 			).c_str());
 
-		kRowHeight += 4;
+		V_DrawSmallThinString(40, kRowHeight, flags | color_flag(t),
+			std::format(
+				"{:.1f} calls - {}",
+				timer.avg.calls,
+				key
+			).c_str());
+
+		kRowHeight += 5;
 	}
 }
 
