@@ -1537,14 +1537,14 @@ failure:
 	if (ret)
 	{
 		if (moviemode != MM_SCREENSHOT)
-			CONS_Printf(M_GetText("Screen shot %s saved in %s\n"), freename, pathname);
+			CONS_Printf(M_GetText("Screenshot saved: %s\n"), freename);
 	}
 	else
 	{
 		if (freename)
 			CONS_Alert(CONS_ERROR, M_GetText("Couldn't create screen shot %s in %s\n"), freename, pathname);
 		else
-			CONS_Alert(CONS_ERROR, M_GetText("Couldn't create screen shot in %s (all 10000 slots used!)\n"), pathname);
+			CONS_Alert(CONS_ERROR, M_GetText("Couldn't create screen shot in %s\n"), pathname);
 
 		if (moviemode == MM_SCREENSHOT)
 			M_StopMovie();
